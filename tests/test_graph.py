@@ -58,6 +58,9 @@ class GraphTest(unittest.TestCase):
         self.assertIn("receivedDateTime ge 2026-11-01T00:00:00Z", first)
         self.assertEqual(self.requests[1].full_url, "https://graph.microsoft.com/v1.0/next")
         self.assertEqual(self.requests[0].get_header("Authorization"), "Bearer T1")
+        # Identificadores que no cambian al mover
+        self.assertEqual(self.requests[0].get_header("Prefer"), 'IdType="ImmutableId"')
+        self.assertNotIn("internetMessageHeaders", first)
 
     def test_no_date_filter_by_default(self):
         self.answers = [{"value": [{"id": "1"}]}]
@@ -66,9 +69,29 @@ class GraphTest(unittest.TestCase):
         self.assertNotIn("$filter", url)
         self.assertIn("$top=1000", url)
 
+    def test_headers_when_asked(self):
+        self.answers = [{"value": []}]
+        list(self.graph().messages("inbox", headers=True))
+        url = urllib.parse.unquote(self.requests[0].full_url)
+        self.assertIn("internetMessageHeaders", url)
+        self.assertIn("$top=100&", url + "&")
+
+    def test_headers_of_one(self):
+        self.answers = [{"internetMessageHeaders": [{"name": "List-Id", "value": "x"}]}]
+        self.assertEqual(self.graph().headers("M")[0]["name"], "List-Id")
+        self.assertTrue(self.requests[0].full_url.endswith(
+            "/me/messages/M?$select=internetMessageHeaders"))
+
+    def test_find(self):
+        self.answers = [{"value": [{"id": "F"}]}, {"value": []}]
+        self.assertEqual(self.graph().find("deleteditems", "<a'b@x>"), "F")
+        url = urllib.parse.unquote(self.requests[0].full_url)
+        self.assertIn("internetMessageId eq '<a''b@x>'", url)
+        self.assertIsNone(self.graph().find("deleteditems", "<none@x>"))
+
     def test_move(self):
         self.answers = [{"id": "new"}]
-        self.graph().move("A/B=")
+        self.assertEqual(self.graph().move("A/B="), "new")
         req = self.requests[0]
         self.assertEqual(req.get_method(), "POST")
         self.assertTrue(req.full_url.endswith("/me/messages/A%2FB%3D/move"))

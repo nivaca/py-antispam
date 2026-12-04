@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicolas Vaughan
 """Cliente mínimo de Microsoft Graph para el correo: listar los mensajes
-de una bandeja, marcarlos como leídos y moverlos a otra. Reintenta cuando Graph pide esperar
+de una bandeja, leer sus cabeceras, marcarlos como leídos, moverlos a
+otra y encontrarlos por su Message-ID. Reintenta cuando Graph pide esperar
 (429, 503) y renueva el token una vez si caduca a mitad de camino."""
 
 import json
@@ -11,15 +12,19 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+from antispam.errors import MailboxError
+
 BASE = "https://graph.microsoft.com/v1.0"
 # Campos que hacen falta para decidir; así las respuestas son pequeñas
-FIELDS = "id,subject,from,sender,receivedDateTime,isRead"
+FIELDS = ("id,subject,from,sender,toRecipients,ccRecipients,receivedDateTime,"
+          "isRead,internetMessageId")
 RETRIES = 5
-# Messages per page
+# Messages per page (fewer when the headers come too: they weigh more)
 PAGE = 1000
+PAGE_HEADERS = 100
 
 
-class GraphError(Exception):
+class GraphError(MailboxError):
     """Graph refused a request."""
 
     def __init__(self, status: int, text: str):
@@ -43,6 +48,9 @@ class Graph:
         for attempt in range(RETRIES):
             req = urllib.request.Request(url, data=data, method=method)
             req.add_header("Authorization", "Bearer " + self.token(force=refreshed))
+            # Identificadores que no cambian al mover el mensaje: así se
+            # puede devolver después
+            req.add_header("Prefer", 'IdType="ImmutableId"')
             if data is not None:
                 req.add_header("Content-Type", "application/json")
             try:
@@ -67,14 +75,15 @@ class Graph:
         return self.request("GET", f"/me/mailFolders/{name}"
                             "?$select=displayName,totalItemCount,unreadItemCount")
 
-    def messages(self, folder: str, since: datetime | None = None):
+    def messages(self, folder: str, since: datetime | None = None,
+                 headers: bool = False):
         """The messages of FOLDER (only those received since SINCE, if given),
-        newest first."""
+        newest first; with HEADERS, also their internet headers."""
         params = {
-            "$select": FIELDS,
+            "$select": FIELDS + (",internetMessageHeaders" if headers else ""),
             "$orderby": "receivedDateTime desc",
             # 1000 es el máximo de Graph: menos peticiones al revisar todo
-            "$top": str(PAGE),
+            "$top": str(PAGE_HEADERS if headers else PAGE),
         }
         if since is not None:
             stamp = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -87,16 +96,36 @@ class Graph:
             yield from page.get("value", [])
             url = page.get("@odata.nextLink")
 
+    def headers(self, message_id: str) -> list[dict]:
+        """The internet headers of a message, as [{"name", "value"}]."""
+        mid = urllib.parse.quote(message_id, safe="")
+        answer = self.request("GET", f"/me/messages/{mid}"
+                              "?$select=internetMessageHeaders")
+        return answer.get("internetMessageHeaders") or []
+
+    def find(self, folder: str, message_id: str) -> str | None:
+        """The id of the message of FOLDER with that Message-ID, if any."""
+        quoted = message_id.replace("'", "''")
+        query = urllib.parse.urlencode({
+            "$select": "id",
+            "$filter": f"internetMessageId eq '{quoted}'",
+        }, quote_via=urllib.parse.quote)
+        found = self.request("GET", f"/me/mailFolders/{folder}/messages?{query}")
+        value = found.get("value") or []
+        return value[0]["id"] if value else None
+
     def mark_read(self, message_id: str) -> dict:
         """Mark a message as read."""
         mid = urllib.parse.quote(message_id, safe="")
         return self.request("PATCH", f"/me/messages/{mid}", {"isRead": True})
 
-    def move(self, message_id: str, destination: str = "deleteditems") -> dict:
-        """Move a message to another folder (the Deleted Items, by default)."""
+    def move(self, message_id: str, destination: str = "deleteditems") -> str:
+        """Move a message to another folder (the Deleted Items, by default);
+        its id there."""
         mid = urllib.parse.quote(message_id, safe="")
-        return self.request("POST", f"/me/messages/{mid}/move",
-                            {"destinationId": destination})
+        answer = self.request("POST", f"/me/messages/{mid}/move",
+                              {"destinationId": destination})
+        return answer.get("id") or message_id
 
 
 def error_text(e: urllib.error.HTTPError) -> str:

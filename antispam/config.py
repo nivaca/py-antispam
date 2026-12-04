@@ -3,8 +3,9 @@
 """Rutas y ajustes de py-antispam.
 
 Los ajustes viven en ~/.config/py-antispam/config.toml (opcional) y las
-reglas en ~/.config/py-antispam/rules.txt. El token de la sesión y el
-registro de lo que se movió van en ~/.local/state/py-antispam/.
+reglas en ~/.config/py-antispam/rules.txt. El token de la sesión, el
+historial de lo que se movió y la lista de mensajes perdonados van en
+~/.local/state/py-antispam/.
 """
 
 import os
@@ -35,6 +36,11 @@ def state_dir() -> Path:
 
 @dataclass
 class Settings:
+    # "graph" (Microsoft 365) o "imap" (cualquier otro servidor)
+    backend: str = "graph"
+    # La tabla [imap] de config.toml: host, port, user, security, cafile,
+    # password_command y [imap.folders]
+    imap: dict = field(default_factory=dict)
     tenant: str = DEFAULT_TENANT
     client_id: str = DEFAULT_CLIENT_ID
     folders: tuple[str, ...] = DEFAULT_FOLDERS
@@ -42,7 +48,11 @@ class Settings:
     days: int | None = None
     rules: Path = field(default_factory=lambda: config_dir() / "rules.txt")
     token: Path = field(default_factory=lambda: state_dir() / "token.json")
+    # El registro de texto de la versión 0.1.0 (se convierte al historial)
     log: Path = field(default_factory=lambda: state_dir() / "moved.log")
+    history: Path = field(default_factory=lambda: state_dir() / "history.jsonl")
+    # Mensajes devueltos de la papelera, que no se vuelven a mover
+    spared: Path = field(default_factory=lambda: state_dir() / "spared.json")
     # Marca de que ya se avisó que la sesión caducó
     notified: Path = field(default_factory=lambda: state_dir() / "expired-notified")
 
@@ -56,6 +66,12 @@ def load(path: Path | None = None) -> Settings:
     with path.open("rb") as f:
         data = tomllib.load(f)
     # Solo se toman las claves conocidas; las demás se ignoran
+    if "backend" in data:
+        s.backend = str(data["backend"]).lower()
+        if s.backend not in ("graph", "imap"):
+            raise ValueError(f"{path}: backend must be 'graph' or 'imap'")
+    if isinstance(data.get("imap"), dict):
+        s.imap = dict(data["imap"])
     if "tenant" in data:
         s.tenant = str(data["tenant"])
     if "client_id" in data:

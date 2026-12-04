@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicolas Vaughan
-"""Aviso en el escritorio cuando la sesión caduca y hay que volver a
-entrar. Se avisa una sola vez por caducidad: una marca en la carpeta de
+"""Avisos en el escritorio: el resumen semanal y, sobre todo, cuando la
+sesión caduca y hay que volver a entrar. Se avisa una sola vez por caducidad: una marca en la carpeta de
 estado lo recuerda, y se borra al entrar de nuevo o cuando una pasada
 funciona."""
 
@@ -14,11 +14,12 @@ BODY = ("The Microsoft 365 session expired, so unwanted mail is not being "
         "moved. Run: python3 -m antispam login")
 
 
-def send(title: str, body: str, run=subprocess.run, which=shutil.which) -> bool:
+def send(title: str, body: str, urgency: str = "critical",
+         run=subprocess.run, which=shutil.which) -> bool:
     """Show a desktop notification; False if no way to show it was found."""
     # notify-send (libnotify) es lo más común
     if which("notify-send"):
-        cmd = ["notify-send", "--app-name=py-antispam", "--urgency=critical",
+        cmd = ["notify-send", "--app-name=py-antispam", f"--urgency={urgency}",
                "--icon=mail-mark-junk", title, body]
     # Si no está, se habla directo con el servicio de notificaciones por D-Bus
     elif which("gdbus"):

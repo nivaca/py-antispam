@@ -30,6 +30,7 @@ class SendTest(unittest.TestCase):
         ok, calls = self.run_with({"notify-send", "gdbus"})
         self.assertTrue(ok)
         self.assertEqual(calls[0][0], "notify-send")
+        self.assertIn("--urgency=critical", calls[0])
         self.assertEqual(calls[0][-2:], ["T", "B"])
 
     def test_gdbus_when_no_notify_send(self):
@@ -79,7 +80,8 @@ class CliNotifyTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         d = Path(self.dir.name)
         self.settings = config.Settings(rules=d / "rules.txt", token=d / "token.json",
-                                        log=d / "moved.log",
+                                        log=d / "moved.log", history=d / "history.jsonl",
+                                        spared=d / "spared.json",
                                         notified=d / "expired-notified")
         (d / "rules.txt").write_text("spam.net\n")
 
@@ -89,7 +91,7 @@ class CliNotifyTest(unittest.TestCase):
     def main(self, *argv, graph=None):
         with contextlib.redirect_stdout(io.StringIO()), \
              contextlib.redirect_stderr(io.StringIO()):
-            return cli.main(list(argv), settings=self.settings, graph=graph)
+            return cli.main(list(argv), settings=self.settings, mailbox=graph)
 
     def test_expired_session_notifies_once(self):
         with mock.patch.object(notify, "send", return_value=True) as send:
