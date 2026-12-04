@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
 .\" Copyright (C) 2026 Nicolas Vaughan
-.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.0" "User Commands"
+.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.1" "User Commands"
 .SH NAME
 antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .SH SYNOPSIS
@@ -219,7 +219,8 @@ also shows it on the desktop, if anything was done.
 .B install
 writes and starts systemd user timers: one runs
 .B "antispam run \-\-quiet \-\-notify"
-every day at 8:00, or as
+once a day, at the first login of the day (or at midnight, if the
+session stays open), or as
 .B \-\-every
 says
 .RB ( weekly ,
@@ -228,6 +229,10 @@ or a number of minutes); the other runs
 .B "antispam summary \-\-notify"
 every Monday at 9:00, unless
 .BR \-\-no\-summary .
+Both belong to the desktop session
+.RB ( graphical\-session.target ):
+they start at login and stop at logout, and a run missed while logged out
+takes place at the next login.
 .B remove
 stops and deletes them.
 .SH RULES

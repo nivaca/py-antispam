@@ -181,10 +181,24 @@ class TimerTest(unittest.TestCase):
 
     def test_weekly(self):
         u = timer.units("weekly")
-        self.assertIn("OnCalendar=Mon *-*-* 08:00:00", u["py-antispam.timer"])
+        self.assertIn("OnCalendar=Mon *-*-* 00:00:00", u["py-antispam.timer"])
         self.assertIn("Persistent=true", u["py-antispam.timer"])
         self.assertNotIn("OnUnitActiveSec", u["py-antispam.timer"])
-        self.assertIn("every Monday at 8:00", u["py-antispam.timer"])
+        self.assertIn("first login on Monday", u["py-antispam.timer"])
+
+    def test_daily_at_first_login(self):
+        u = timer.units("daily")
+        t = u["py-antispam.timer"]
+        # Medianoche, y lo perdido se recupera al entrar
+        self.assertIn("OnCalendar=*-*-* 00:00:00\nPersistent=true", t)
+        # Atado a la sesión del escritorio, no al arranque
+        for name in ("py-antispam.timer", "py-antispam-summary.timer"):
+            self.assertIn("PartOf=graphical-session.target", u[name])
+            self.assertIn("WantedBy=graphical-session.target", u[name])
+            self.assertNotIn("timers.target", u[name])
+        self.assertIn("ExecStartPre=/usr/bin/sleep 60", u["py-antispam.service"])
+        # Cada tantos minutos: desde que empieza la sesión
+        self.assertIn("OnActiveSec=2min", timer.units(15)["py-antispam.timer"])
 
     def test_parse_every(self):
         self.assertEqual(timer.parse_every("15"), 15)

@@ -1,4 +1,4 @@
-# py-antispam 0.2.0: descripción
+# py-antispam 0.2.1: descripción
 
 ## Análisis
 
@@ -56,13 +56,13 @@ La papelera y el correo no deseado se buscan por su uso especial (RFC 6154) o po
 
 ## Validación
 
-Hay 148 pruebas en once archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; el depósito para Zenodo, contra un Zenodo falso; las cuentas de `config.toml` y por cuáles pasa cada comando; y el token en un llavero falso, su paso desde el archivo de antes y que nunca se confunda con una contraseña IMAP.
+Hay 149 pruebas en once archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; el depósito para Zenodo, contra un Zenodo falso; las cuentas de `config.toml` y por cuáles pasa cada comando; y el token en un llavero falso, su paso desde el archivo de antes y que nunca se confunda con una contraseña IMAP.
 
 Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP se probó luego con buzones reales de Gmail y Fastmail: la entrada, las carpetas encontradas, `status`, `senders` y una simulación de las tres cuentas, también desde un servicio de systemd. Ninguna de las dos acepta la contraseña de la cuenta por IMAP, solo una de aplicación; Microsoft 365 no admite IMAP con contraseña, de modo que esa cuenta sigue en Graph.
 
 ## Plataforma
 
-Corre en Linux con Python 3.14 o posterior. Los temporizadores usan systemd del usuario, sin permisos de administrador, y los avisos usan `notify-send` o, si falta, D-Bus. Lo demás funcionaría en cualquier sistema con Python. Necesita internet para hablar con el servidor de correo, y, para Microsoft 365, una cuenta cuya organización permita el consentimiento para leer y mover el propio correo. Se publica como RPM para Fedora, ZIP y `.tar.gz`, todos firmados.
+Corre en Linux con Python 3.14 o posterior. Los temporizadores usan systemd del usuario, sin permisos de administrador, y pertenecen a la sesión del escritorio (`graphical-session.target`): la pasada diaria corre al primer inicio de sesión de cada día, o a medianoche si la sesión sigue abierta. Los avisos usan `notify-send` o, si falta, D-Bus. Lo demás funcionaría en cualquier sistema con Python. Necesita internet para hablar con el servidor de correo, y, para Microsoft 365, una cuenta cuya organización permita el consentimiento para leer y mover el propio correo. Se publica como RPM para Fedora, ZIP y `.tar.gz`, todos firmados.
 
 ## Ambiente
 

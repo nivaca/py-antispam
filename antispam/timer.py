@@ -3,7 +3,8 @@
 """Los temporizadores de systemd (del usuario, sin sudo): uno corre
 'antispam run' cada tantos minutos, o cada hora, día o semana; el otro,
 si se quiere, muestra cada lunes un resumen de la semana en el
-escritorio."""
+escritorio. Ambos viven con la sesión del escritorio: la pasada diaria
+corre al primer inicio de sesión de cada día."""
 
 import os
 import subprocess
@@ -16,13 +17,18 @@ SUMMARY = "py-antispam-summary"
 ROOT = Path(__file__).resolve().parent.parent
 # Cuándo sale el resumen semanal
 WHEN = "Mon *-*-* 09:00:00"
-# Pasadas por calendario (la diaria, la de siempre, a las 8:00; la semanal,
-# el lunes, una hora antes del resumen)
+# Pasadas por calendario. Los temporizadores solo existen durante la sesión
+# del escritorio y son Persistent: la medianoche que se perdió se recupera
+# al entrar, así que la diaria corre al primer inicio de sesión de cada día
 CALENDAR = {
     "hourly": "*-*-* *:00:00",
-    "daily": "*-*-* 08:00:00",
-    "weekly": "Mon *-*-* 08:00:00",
+    "daily": "*-*-* 00:00:00",
+    "weekly": "Mon *-*-* 00:00:00",
 }
+# La sesión del escritorio: con ella empiezan y terminan los temporizadores
+SESSION = "graphical-session.target"
+# Espera tras el inicio de sesión, para que la red y el llavero estén listos
+SETTLE = 60
 
 
 def parse_every(text: str) -> int | str:
@@ -39,8 +45,14 @@ def describe(every: int | str) -> str:
     """How often, in words."""
     if isinstance(every, int):
         return f"every {every} minutes"
-    return {"hourly": "every hour", "daily": "every day at 8:00",
-            "weekly": "every Monday at 8:00"}[every]
+    return {"hourly": "every hour",
+            "daily": "once a day, at the first login (or at midnight)",
+            "weekly": "once a week, at the first login on Monday"}[every]
+
+
+# Un temporizador atado a la sesión: empieza al entrar y se detiene al
+# salir (con el llavero cerrado, una pasada fallaría)
+SESSION_UNIT = f"PartOf={SESSION}\nAfter={SESSION}\n"
 
 
 def unit_dir() -> Path:
@@ -58,6 +70,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory={ROOT}
+ExecStartPre=/usr/bin/sleep {SETTLE}
 ExecStart={sys.executable} -m antispam {args}
 """
 
@@ -66,9 +79,10 @@ def units(every: int | str, summary: bool = True) -> dict[str, str]:
     """The text of the services and the timers; EVERY is minutes, or
     hourly, daily or weekly."""
     if isinstance(every, int):
-        when = f"OnBootSec=2min\nOnUnitActiveSec={every}min"
+        # Desde que empieza la sesión, no desde que arrancó el equipo
+        when = f"OnActiveSec=2min\nOnUnitActiveSec={every}min"
     else:
-        # Persistent: si el equipo estaba apagado, corre al encenderlo
+        # Persistent: lo que se perdió fuera de la sesión corre al entrar
         when = f"OnCalendar={CALENDAR[every]}\nPersistent=true"
     found = {
         f"{NAME}.service": service("py-antispam: move unwanted mail to Deleted Items",
@@ -76,12 +90,12 @@ def units(every: int | str, summary: bool = True) -> dict[str, str]:
         f"{NAME}.timer": f"""\
 [Unit]
 Description=Run py-antispam {describe(every)}
-
+{SESSION_UNIT}
 [Timer]
 {when}
 
 [Install]
-WantedBy=timers.target
+WantedBy={SESSION}
 """,
     }
     if summary:
@@ -91,13 +105,13 @@ WantedBy=timers.target
         found[f"{SUMMARY}.timer"] = f"""\
 [Unit]
 Description=Show the py-antispam summary every Monday
-
+{SESSION_UNIT}
 [Timer]
 OnCalendar={WHEN}
 Persistent=true
 
 [Install]
-WantedBy=timers.target
+WantedBy={SESSION}
 """
     return found
 
@@ -116,6 +130,9 @@ def install(every: int | str, summary: bool = True, run=subprocess.run) -> list[
         written.append(path)
     run(["systemctl", "--user", "daemon-reload"], check=True)
     timers = [f"{NAME}.timer"] + ([f"{SUMMARY}.timer"] if summary else [])
+    # disable antes: así se quita el enlace de timers.target de versiones
+    # anteriores, que arrancaba los temporizadores sin sesión
+    run(["systemctl", "--user", "disable", *timers], check=False)
     run(["systemctl", "--user", "enable", *timers], check=True)
     # restart, no start: un temporizador que ya corría toma así el horario nuevo
     run(["systemctl", "--user", "restart", *timers], check=True)

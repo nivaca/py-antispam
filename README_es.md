@@ -86,7 +86,7 @@ Primeros pasos
     antispam run --dry-run                 # qué se haría
     antispam run                           # hacerlo
     antispam restore                       # deshacer la última pasada
-    antispam timer install                 # correr cada día a las 8:00
+    antispam timer install                 # correr una vez al día, al primer inicio de sesión
 
 `--tenant` es el dominio del correo de la organización (o su identificador
 de inquilino). Queda guardado con la sesión: solo hace falta al entrar.
@@ -251,13 +251,23 @@ temporizador semanal.
 
 `install` escribe temporizadores de systemd del usuario en
 `~/.config/systemd/user/` y los pone en marcha: `py-antispam.timer` corre
-`antispam run --quiet --notify` cada día a las 8:00, y
+`antispam run --quiet --notify` una vez al día, y
 `py-antispam-summary.timer` corre `antispam summary --notify` cada lunes a
-las 9:00. Si el computador estaba apagado a esa hora, cada uno corre al
-encenderlo. `--every` cambia el primero: `weekly` (los lunes a las 8:00),
-`hourly` o un número de minutos entre pasadas (`--every 30`); instalarlo
-de nuevo reemplaza el horario. `--no-summary` deja fuera el resumen. No hace falta ser administrador; corren mientras la
-sesión del escritorio esté abierta. El servicio corre la copia del
+las 9:00.
+
+Los temporizadores pertenecen a la sesión del escritorio: empiezan al
+entrar y se detienen al salir, de modo que nada corre en la pantalla de
+inicio de sesión, donde el llavero sigue cerrado y la entrada fallaría.
+La pasada diaria toca a medianoche y se conserva (`Persistent`): la
+medianoche perdida mientras no se estaba corre apenas se entra. En la
+práctica, al primer inicio de sesión de cada día, o a medianoche si la
+sesión sigue abierta. Cada pasada espera un minuto al empezar, para que la
+red y el llavero estén listos. El resumen funciona igual los lunes.
+
+`--every` cambia el primer temporizador: `weekly` (el primer inicio de
+sesión del lunes), `hourly` o un número de minutos entre pasadas
+(`--every 30`); instalarlo de nuevo reemplaza el horario. `--no-summary`
+deja fuera el resumen. No hace falta ser administrador. El servicio corre la copia del
 programa desde la que se instaló: si se mueve la carpeta del código, hay
 que instalarlo de nuevo. `remove` detiene los temporizadores y borra sus
 archivos.

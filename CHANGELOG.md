@@ -1,6 +1,18 @@
 Changes
 =======
 
+0.2.1 (not yet released)
+------------------------
+
+- The timers belong to the desktop session: they start at login and stop
+  at logout, instead of starting at boot. Before, with lingering on, a
+  run could come at the login screen, with the keyring still locked, and
+  fail.
+- `daily` is due at midnight and kept, so it runs at the first login of
+  each day (or at midnight, if the session stays open); `weekly`, at the
+  first login on Monday. Each run waits a minute for the network and the
+  keyring. `timer install` replaces the timers of before.
+
 0.2.0 (2026-12-04)
 ------------------
 

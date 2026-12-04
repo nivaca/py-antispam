@@ -1,6 +1,20 @@
 Cambios
 =======
 
+0.2.1 (aún sin publicar)
+------------------------
+
+- Los temporizadores pertenecen a la sesión del escritorio: empiezan al
+  entrar y se detienen al salir, en lugar de empezar con el arranque.
+  Antes, con la persistencia del usuario activada (lingering), una pasada
+  podía caer en la pantalla de inicio de sesión, con el llavero cerrado, y
+  fallar.
+- `daily` toca a medianoche y se conserva, así que corre al primer inicio
+  de sesión de cada día (o a medianoche, si la sesión sigue abierta);
+  `weekly`, al primer inicio de sesión del lunes. Cada pasada espera un
+  minuto a la red y al llavero. `timer install` reemplaza los
+  temporizadores de antes.
+
 0.2.0 (2026-12-04)
 ------------------
 

@@ -84,7 +84,7 @@ First steps
     antispam run --dry-run                 # what would be done
     antispam run                           # do it
     antispam restore                       # undo the last run
-    antispam timer install                 # run every day at 8:00
+    antispam timer install                 # run once a day, at the first login
 
 `--tenant` is your organization's mail domain (or its tenant id). It is
 remembered with the session, so it is needed only at login. For an IMAP
@@ -245,13 +245,22 @@ notification, if anything was done. The weekly timer uses it.
 
 `install` writes systemd user timers in `~/.config/systemd/user/` and
 starts them: `py-antispam.timer` runs `antispam run --quiet --notify`
-every day at 8:00, and `py-antispam-summary.timer` runs
-`antispam summary --notify` every Monday at 9:00. If the computer was off
-at that time, each runs at its next start. `--every` changes the first
-one: `weekly` (Mondays at 8:00), `hourly`, or a number of minutes between
-runs (`--every 30`); installing again replaces the schedule.
-`--no-summary` leaves the summary out. No root is needed; the timers run
-while you are logged in. The service runs
+once a day, and `py-antispam-summary.timer` runs
+`antispam summary --notify` every Monday at 9:00.
+
+The timers belong to the desktop session: they start when you log in and
+stop when you log out, so nothing runs at the login screen, where the
+keyring is still locked and the sign-in would fail. The daily run is due
+at midnight and kept (`Persistent`), so the midnight missed while you
+were away runs as soon as you log in: in practice, at the first login of
+each day, or at midnight if the session stays open. Each run waits a
+minute after it starts, so that the network and the keyring are ready.
+The summary works in the same way on Mondays.
+
+`--every` changes the first timer: `weekly` (the first login on Monday),
+`hourly`, or a number of minutes between runs (`--every 30`); installing
+again replaces the schedule. `--no-summary` leaves the summary out. No
+root is needed. The service runs
 the copy of the program it was installed from: after moving the source
 folder, install it again. `remove` stops the timers and deletes their
 files.

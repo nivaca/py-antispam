@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in twelve stages.
+Junk Email. Here I explain how it was made, in thirteen stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -268,10 +268,28 @@ this way at all: it has turned off password sign-in for IMAP, so that
 account stays on Graph. The timer reads the keyring from its systemd
 service as well, which I checked by running `status` the same way.
 
+13. At the first login
+----------------------
+
+The daily run at 8:00 was right only on the days I was at the computer
+by then. My user manager starts at boot (lingering is on), so on a day I
+logged in at ten the timer fired at eight, at the login screen, with the
+keyring still locked: the sign-in failed, and the day's run was lost.
+What I wanted was a run at the first login of each day. systemd gives
+it with two settings together. The timers now belong to the desktop
+session (`PartOf=` and `WantedBy=graphical-session.target`): they exist
+only between login and logout. And the daily one is due at midnight and
+kept (`Persistent=true`): the midnight that went by while I was logged
+out is made up as soon as the timer starts, that is, at login. If the
+session stays open overnight, it simply runs at midnight. Each run waits
+a minute first, for the network and the keyring. `timer install`
+disables the timers before enabling them again, so that the old links
+to `timers.target` go away.
+
 Testing
 -------
 
-There are 148 tests in eleven files, run in parallel by `tools/test.py`,
+There are 149 tests in eleven files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left
