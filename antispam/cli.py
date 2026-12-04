@@ -15,7 +15,7 @@ import webbrowser
 from collections import Counter
 
 from antispam import (__version__, config, history as H, keyring, notify,
-                      rules, sweep, timer, unsubscribe)
+                      private, rules, sweep, timer, unsubscribe)
 from antispam.auth import AuthError, Session
 from antispam.errors import MailboxError
 from antispam.graph import Graph
@@ -149,7 +149,7 @@ def open_mailbox(s: config.Settings):
     """The mailbox of the settings: Graph or IMAP."""
     if s.backend == "imap":
         from antispam.imap import Imap
-        return Imap.from_settings(s.imap)
+        return Imap.from_settings(s.imap, s.name, s.main)
     return Graph(session(s).token)
 
 
@@ -192,6 +192,8 @@ def main(argv=None, settings: config.Settings | None = None, mailbox=None,
     try:
         # (las pruebas dan una cuenta hecha)
         accounts = [settings] if settings else config.load_all()
+        if not settings:
+            close_up(accounts)
         chosen = choose(accounts, args.account, args.command)
     except (ValueError, OSError) as e:
         print(f"antispam: {e}", file=sys.stderr)
@@ -219,6 +221,19 @@ def main(argv=None, settings: config.Settings | None = None, mailbox=None,
         except KeyboardInterrupt:
             return 130
     return code
+
+
+def close_up(accounts: list[config.Settings]) -> None:
+    """Close to their owner the folders and files the program keeps (those
+    made by versions before 0.2.2 have the umask's permissions)."""
+    for folder in (config.config_dir(), config.state_dir(), config.state_dir() / "accounts"):
+        private.tighten(folder, 0o700)
+    for s in accounts:
+        private.tighten(s.history.parent, 0o700)
+        for path in (s.history, s.spared, s.token, s.log.with_suffix(".log.old")):
+            private.tighten(path, 0o600)
+    # config.toml puede tener una contraseña (password)
+    private.tighten(config.config_dir() / "config.toml", 0o600)
 
 
 def history_of(s: config.Settings) -> H.History:

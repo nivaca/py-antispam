@@ -16,6 +16,8 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from antispam import private
+
 # Acciones que sacan un mensaje de donde estaba
 TRASH = "trash"
 RESCUE = "rescue"
@@ -46,9 +48,8 @@ class History:
 
     def append(self, **entry) -> dict:
         entry = {"time": now(), **entry}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        # Remitentes y asuntos: solo para el dueño (0600)
+        private.append(self.path, json.dumps(entry, ensure_ascii=False) + "\n")
         return entry
 
     def entries(self) -> list[dict]:
@@ -75,14 +76,13 @@ class History:
         if not self.legacy or not self.legacy.exists():
             return
         lines = self.legacy.read_text(encoding="utf-8").splitlines()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as f:
-            for line in lines:
-                entry = parse_legacy(line)
-                if entry:
-                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        entries = [e for e in map(parse_legacy, lines) if e]
+        private.append(self.path, "".join(json.dumps(e, ensure_ascii=False) + "\n"
+                                          for e in entries))
         # Se guarda aparte, por si acaso, y no se vuelve a leer
-        self.legacy.rename(self.legacy.with_suffix(".log.old"))
+        old = self.legacy.with_suffix(".log.old")
+        self.legacy.rename(old)
+        private.tighten(old, 0o600)
 
     # --- mensajes perdonados ---
 
@@ -98,8 +98,7 @@ class History:
         if not keys:
             return
         found = self.spared() | keys
-        self.spared_path.parent.mkdir(parents=True, exist_ok=True)
-        self.spared_path.write_text(json.dumps(sorted(found)))
+        private.write(self.spared_path, json.dumps(sorted(found)))
 
 
 def parse_legacy(text: str) -> dict | None:

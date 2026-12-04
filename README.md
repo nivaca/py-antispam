@@ -418,9 +418,12 @@ where and how:
 The password is not written in the file: `password_command` is a command
 that prints it (here, from the desktop's keyring; store it once with
 `secret-tool store --label="py-antispam fastmail" service py-antispam
-account fastmail`, which asks for it without showing it). The
-environment variable `ANTISPAM_IMAP_PASSWORD` works too. A `password` key
-is accepted, but then keep the file private (`chmod 600`).
+account fastmail`, which asks for it without showing it). An environment
+variable works too: `ANTISPAM_IMAP_PASSWORD_NAME` for the account NAME
+(`ANTISPAM_IMAP_PASSWORD_GMAIL`), and the bare `ANTISPAM_IMAP_PASSWORD`
+only for the main account, so that no account ever gets the password of
+another. A `password` key is accepted only while nobody else can read
+the file (`chmod 600`); otherwise the program refuses it.
 
 The junk folder and the trash are found by the roles the server gives
 them (RFC 6154) or, failing that, by their usual names (Junk, Spam,
@@ -524,6 +527,14 @@ its headers when a rule or `unsubscribe` needs them), never its body, and
 keeps nothing but the token, the history and the list of restored
 messages. `unsubscribe` is the one exception: it contacts the sender's
 own server, and only when you run it.
+
+What it keeps is readable only by you: its folders are 0700 and its
+files 0600, whatever your umask (those of versions before 0.2.2 are
+closed when it starts). The Microsoft token is sent only to
+`graph.microsoft.com` and the sign-in service, and no request that
+carries a token or a password follows a redirect, so neither can be
+taken to another site. The IMAP connections always use TLS, with the
+server's certificate checked.
 
 
 Building and releasing

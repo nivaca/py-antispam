@@ -429,9 +429,12 @@ La contraseña no se escribe en el archivo: `password_command` es un
 comando que la imprime (aquí, desde el llavero del escritorio; se guarda
 una vez con `secret-tool store --label="py-antispam fastmail" service
 py-antispam account fastmail`, que la pide sin mostrarla).
-También sirve la variable de entorno `ANTISPAM_IMAP_PASSWORD`. Se acepta
-una clave `password`, pero entonces el archivo debe quedar privado
-(`chmod 600`).
+También sirve una variable de entorno: `ANTISPAM_IMAP_PASSWORD_NOMBRE`
+para la cuenta NOMBRE (`ANTISPAM_IMAP_PASSWORD_GMAIL`), y la sin nombre,
+`ANTISPAM_IMAP_PASSWORD`, solo para la cuenta principal, de modo que
+ninguna cuenta reciba nunca la contraseña de otra. Una clave `password`
+se acepta solo mientras nadie más pueda leer el archivo (`chmod 600`); si
+no, el programa la rechaza.
 
 El correo no deseado y la papelera se buscan por el uso que les da el
 servidor (RFC 6154) o, si no lo dice, por sus nombres de costumbre (Junk,
@@ -540,6 +543,14 @@ cabeceras cuando una regla o `unsubscribe` las necesitan), nunca el
 cuerpo, y no guarda más que el token, el historial y la lista de mensajes
 devueltos. `unsubscribe` es la única excepción: se comunica con el
 servidor del remitente, y solo cuando se le pide.
+
+Lo que guarda solo lo puede leer su dueño: sus carpetas tienen permisos
+0700 y sus archivos 0600, sea cual sea la umask (los de versiones
+anteriores a la 0.2.2 se cierran al empezar). El token de Microsoft se
+manda solo a `graph.microsoft.com` y al servicio de entrada, y ninguna
+petición que lleve un token o una contraseña sigue una redirección, así
+que ninguno de los dos puede acabar en otro sitio. Las conexiones IMAP
+usan siempre TLS, con el certificado del servidor comprobado.
 
 
 Compilación y versiones

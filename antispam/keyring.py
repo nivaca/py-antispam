@@ -9,9 +9,10 @@ las contraseñas IMAP (service=py-antispam), para que la búsqueda de una
 contraseña nunca dé con un token.
 """
 
-import os
 import subprocess
 from pathlib import Path
+
+from antispam import private
 
 # Atributo service de los tokens en el llavero
 SERVICE = "py-antispam-token"
@@ -37,12 +38,8 @@ class FileStore:
             return None
 
     def write(self, text: str) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        # Se crea con permisos 0600 antes de escribir nada en él
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(text)
-        os.chmod(self.path, 0o600)
+        # 0600 desde antes de escribir nada en él, en una carpeta 0700
+        private.write(self.path, text)
 
     def delete(self) -> bool:
         try:

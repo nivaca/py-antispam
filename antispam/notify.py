@@ -9,6 +9,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from antispam import private
+
 TITLE = "py-antispam: sign in again"
 BODY = ("The Microsoft 365 session expired, so unwanted mail is not being "
         "moved. Run: python3 -m antispam login")
@@ -45,8 +47,8 @@ def expired(marker: Path, show=None) -> bool:
     # Se busca send al llamar, para que las pruebas puedan cambiarla
     if not (show or send)(TITLE, BODY):
         return False
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.touch()
+    private.folder(marker.parent)
+    marker.touch(mode=0o600)
     return True
 
 

@@ -5,3 +5,19 @@ dist/
 
 # Bloqueos de LibreOffice
 .~lock.*#
+
+# Datos locales que nunca van al repositorio: ajustes, reglas, tokens,
+# historiales y contraseñas (si alguien prueba el programa aquí mismo)
+config.toml
+rules.txt
+token.json
+*.jsonl
+spared.json
+moved.log*
+expired-notified
+*.gpg
+*.pass
+*.key
+.env
+.env.*
+secrets*

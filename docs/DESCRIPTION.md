@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in thirteen stages.
+Junk Email. Here I explain how it was made, in fourteen stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -286,10 +286,40 @@ a minute first, for the network and the keyring. `timer install`
 disables the timers before enabling them again, so that the old links
 to `timers.target` go away.
 
+14. No secrets out
+------------------
+
+Then I went through the program looking for every way a secret could
+get out, and found some. The worst was in urllib itself: when a request
+is redirected, it copies every header to the new address, the
+`Authorization` header too, whatever the site and even over plain
+`http://`. Graph never redirects these calls, but the program would have
+followed, and it also sent the token to any `https://` address that came
+as the link of the next page. Now every request that carries a token
+goes through `antispam/net.py`, which never follows a redirect, and
+Graph refuses a link outside `graph.microsoft.com`; `tools/zenodo.py`
+does the same with Zenodo's server. A test shows the old leak with two
+small local servers, and that it no longer happens.
+
+The second was the one variable for the IMAP password: with several
+accounts, one without `password_command` would have sent another's
+password to its server. Each account has its own variable now. The
+history (who writes, and about what) was left with the umask's
+permissions, readable by any user of the computer; `antispam/private.py`
+makes folders 0700 and files 0600, and closes the old ones. A password
+written in a `config.toml` that others can read is refused.
+
+Last, the repository itself: `.gitignore` keeps local data out, and
+`tests/test_secrets.py` fails if a real address, a home path, a written
+password, or anything shaped like a token or a private key gets into a
+tracked file. The addresses go by a white list (the project's own, the
+example domains, and placeholders such as `me@` at the real providers),
+so the test never has to name a real address to catch it.
+
 Testing
 -------
 
-There are 149 tests in eleven files, run in parallel by `tools/test.py`,
+There are 170 tests in thirteen files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left
@@ -307,13 +337,15 @@ browser way with a real server on localhost); the desktop notices; the
 command line and the timers; that versions, changelogs and the
 package agree; the deposit for Zenodo, against a fake Zenodo; the
 accounts of `config.toml`, which ones a command goes through, the headers,
-an account that fails, the summary of all of them; and the token in a
+an account that fails, the summary of all of them; the token in a
 fake keyring, its move from the old file, and that it is never taken for
-an IMAP password.
+an IMAP password; that no token follows a redirect or a foreign link,
+that each IMAP account takes only its own password, and the permissions
+of what is kept; and that nothing private is in the repository.
 
 Besides the tests, every change that reads the mailbox was tried on my
 own Microsoft 365 mailbox with `--dry-run` before it was allowed to move
 anything. The IMAP class was then tried on a Gmail and a Fastmail
 mailbox: signing in, the folders found, `status`, `senders` and a dry run
-of all three accounts, also from a systemd service. The program has 32
-files of Python and about 6,200 lines, tests and tools included.
+of all three accounts, also from a systemd service. The program has 36
+files of Python and about 6,800 lines, tests and tools included.

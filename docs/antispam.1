@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
 .\" Copyright (C) 2026 Nicolas Vaughan
-.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.1" "User Commands"
+.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.2" "User Commands"
 .SH NAME
 antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .SH SYNOPSIS
@@ -336,9 +336,16 @@ The restored messages, which runs leave alone.
 The timers.
 .SH ENVIRONMENT
 .TP
-.B ANTISPAM_IMAP_PASSWORD
-The IMAP password, when there is no
+.B ANTISPAM_IMAP_PASSWORD_\fINAME\fP
+The IMAP password of the account
+.IR NAME ,
+in capitals, other signs as
+.BR _ ,
+when there is no
 .BR password_command .
+.TP
+.B ANTISPAM_IMAP_PASSWORD
+The same, for the main account only.
 .TP
 .BR XDG_CONFIG_HOME ", " XDG_STATE_HOME
 Move the folders above.

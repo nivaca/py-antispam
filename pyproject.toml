@@ -6,7 +6,7 @@
 
 [project]
 name = "py-antispam"
-version = "0.2.1"  # the same as __version__ in antispam/__init__.py
+version = "0.2.2"  # the same as __version__ in antispam/__init__.py
 description = "Move unwanted mail of a Microsoft 365 mailbox to Deleted Items, by rules of your own"
 readme = "README.md"
 license = "GPL-3.0-or-later"

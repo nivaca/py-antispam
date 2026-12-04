@@ -616,17 +616,40 @@ def record_fields(record: dict, extra: dict) -> dict:
     return {k: record[k] for k in ("access", "files", "metadata", "custom_fields", "pids") if k in record}
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would copy the Authorization header (the token) to wherever a redirect points, even another site or
+    plain http://: a redirect is an error instead."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def same_origin(url: str, base: str) -> bool:
+    """Whether URL has the scheme, host and port of BASE."""
+    a, b = urllib.parse.urlsplit(url), urllib.parse.urlsplit(base)
+    try:
+        return (a.scheme.lower(), (a.hostname or "").lower(), a.port) == \
+            (b.scheme.lower(), (b.hostname or "").lower(), b.port)
+    except ValueError:
+        return False
+
+
 class Zenodo:
     """The few calls of Zenodo's deposit API that a draft needs (https://developers.zenodo.org/)."""
 
     def __init__(self, base: str, token: str):
         self.base, self.token = base.rstrip("/"), token
+        # Sin redirecciones (ver NoRedirect)
+        self.opener = urllib.request.build_opener(NoRedirect())
 
     def call(self, method: str, url: str, body: dict | None = None, data=None, size: int | None = None,
              accept: str = "application/json"):
         if not url.startswith("http"):
             url = f"{self.base}/api/{url}"
-        headers = {"Authorization": f"Bearer {self.token}", "Accept": accept}
+        # Las direcciones de los enlaces vienen de las respuestas: el token solo va al servidor de Zenodo
+        if not same_origin(url, self.base):
+            raise Failed(f"Zenodo: refusing to send the token to {url.split('?')[0]} (not {self.base})")
+        headers = {"Accept": accept}
         if body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
@@ -634,8 +657,10 @@ class Zenodo:
             headers["Content-Type"] = "application/octet-stream"
             headers["Content-Length"] = str(size)
         request = urllib.request.Request(url, data=data, method=method, headers=headers)
+        # Unredirected: el token no pasaría a otra petición
+        request.add_unredirected_header("Authorization", f"Bearer {self.token}")
         try:
-            with urllib.request.urlopen(request, timeout=600) as response:
+            with self.opener.open(request, timeout=600) as response:
                 text = response.read().decode()
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")[:1000]

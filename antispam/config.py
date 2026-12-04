@@ -20,6 +20,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from antispam import private
+
 # Microsoft Graph Command Line Tools: public client of Microsoft itself,
 # meant for scripts that use Graph with the user's own rights
 DEFAULT_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e"
@@ -49,6 +51,8 @@ def state_dir() -> Path:
 class Settings:
     # El nombre de la cuenta (-a NOMBRE en la línea de comandos)
     name: str = DEFAULT_NAME
+    # La cuenta principal (las claves de primer nivel de config.toml)
+    main: bool = True
     # "graph" (Microsoft 365) o "imap" (cualquier otro servidor)
     backend: str = "graph"
     # La tabla [imap] de config.toml: host, port, user, security, cafile,
@@ -111,7 +115,7 @@ def account(name: str) -> Settings:
     """An extra account, with its state in a folder of its own and the
     shared rules."""
     home = state_dir() / "accounts" / name
-    return Settings(name=name, token=home / "token.json", log=home / "moved.log",
+    return Settings(name=name, main=False, token=home / "token.json", log=home / "moved.log",
                     history=home / "history.jsonl", spared=home / "spared.json",
                     notified=home / "expired-notified")
 
@@ -128,6 +132,10 @@ def apply(path: Path, s: Settings, data: dict) -> Settings:
     # Solo se toman las claves conocidas; las demás se ignoran
     if isinstance(data.get("imap"), dict):
         s.imap = dict(data["imap"])
+        # Una contraseña escrita en el archivo: solo si nadie más lo puede leer
+        if s.imap.get("password") and path.exists() and path.stat().st_mode & private.OPEN:
+            raise ValueError(f"{path} has an IMAP password and other users can read it: "
+                             f"chmod 600 {path} (or use password_command)")
         # Con una tabla imap, el buzón es IMAP salvo que se diga otra cosa
         s.backend = "imap"
     if "backend" in data:

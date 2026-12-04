@@ -1,6 +1,30 @@
 Changes
 =======
 
+0.2.2 (not yet released)
+------------------------
+
+- Tokens go only where they belong. The Microsoft token is sent only to
+  `graph.microsoft.com` (a link of the next page that points elsewhere is
+  refused), and no request that carries a token follows a redirect:
+  urllib copies the token to wherever a redirect points, even another
+  site. The same in `tools/zenodo.py`, which also refused nothing but
+  the scheme before.
+- Each IMAP account has its own password variable,
+  `ANTISPAM_IMAP_PASSWORD_NAME` (`ANTISPAM_IMAP_PASSWORD_GMAIL`); the bare
+  `ANTISPAM_IMAP_PASSWORD` is only the main account's. Before, an account
+  without `password_command` took it, and so could send another
+  account's password to its server.
+- A `password` written in `config.toml` is refused while other users can
+  read the file.
+- The history, the restored messages, the token file and their folders
+  are readable only by their owner (0600 and 0700), whatever the umask;
+  those of earlier versions are closed when the program starts.
+- `.gitignore` keeps local settings, tokens and histories out of the
+  repository, and new tests fail (and so stop a release) if a real
+  address, a home path, a written password or anything shaped like a
+  token or a private key gets into it.
+
 0.2.1 (2026-12-04)
 ------------------
 

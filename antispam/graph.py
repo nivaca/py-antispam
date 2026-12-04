@@ -12,9 +12,11 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+from antispam import net
 from antispam.errors import MailboxError
 
 BASE = "https://graph.microsoft.com/v1.0"
+# The token goes only there: a link elsewhere is refused
 # Campos que hacen falta para decidir; así las respuestas son pequeñas
 FIELDS = ("id,subject,from,sender,toRecipients,ccRecipients,receivedDateTime,"
           "isRead,internetMessageId")
@@ -33,7 +35,7 @@ class GraphError(MailboxError):
 
 
 class Graph:
-    def __init__(self, token, opener=urllib.request.urlopen, sleep=time.sleep):
+    def __init__(self, token, opener=net.open, sleep=time.sleep):
         # token(force=False) -> str, como Session.token
         self.token = token
         self.opener = opener
@@ -43,11 +45,17 @@ class Graph:
         """One call to Graph; URL may be a path under v1.0 or a full link."""
         if not url.startswith("https://"):
             url = BASE + url
+        # Los enlaces de página vienen de la respuesta: el token solo va a Graph
+        if not net.same_origin(url, BASE) or not url.startswith(BASE + "/"):
+            host = urllib.parse.urlsplit(url).hostname or url
+            raise GraphError(0, f"refusing to send the token to {host}")
         data = json.dumps(body).encode() if body is not None else None
         refreshed = False
         for attempt in range(RETRIES):
             req = urllib.request.Request(url, data=data, method=method)
-            req.add_header("Authorization", "Bearer " + self.token(force=refreshed))
+            # Unredirected: si alguna vez se siguiera una redirección, sin token
+            req.add_unredirected_header("Authorization",
+                                        "Bearer " + self.token(force=refreshed))
             # Identificadores que no cambian al mover el mensaje: así se
             # puede devolver después
             req.add_header("Prefer", 'IdType="ImmutableId"')

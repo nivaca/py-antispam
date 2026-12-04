@@ -21,6 +21,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+from antispam import net
 from antispam.keyring import FileStore
 
 # Permiso de leer y mover el correo propio; offline_access da el token
@@ -39,7 +40,8 @@ def post_form(url: str, data: dict) -> dict:
     body = urllib.parse.urlencode(data).encode()
     req = urllib.request.Request(url, data=body, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        # Sin redirecciones: el token de actualización va solo a Entra
+        with net.open(req, timeout=60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         # Entra devuelve los errores (authorization_pending...) como JSON

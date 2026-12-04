@@ -69,16 +69,31 @@ def imap_date(when: datetime) -> str:
     return f"{when.day:02d}-{MONTHS[when.month - 1]}-{when.year}"
 
 
-def password_from(settings: dict) -> str:
-    """The password: from password_command, from the environment, or as given."""
+def variables(account: str | None = None, main: bool = True) -> list[str]:
+    """The environment variables that may hold the password of an account:
+    ANTISPAM_IMAP_PASSWORD_NAME, and the bare one only for the main account."""
+    found = []
+    if account:
+        # gmail -> GMAIL, my-mail.box -> MY_MAIL_BOX
+        found.append("ANTISPAM_IMAP_PASSWORD_" + re.sub(r"[^A-Za-z0-9]", "_", account).upper())
+    if main:
+        found.append("ANTISPAM_IMAP_PASSWORD")
+    return found
+
+
+def password_from(settings: dict, account: str | None = None, main: bool = True) -> str:
+    """The password: from password_command, from the account's environment
+    variable, or as given."""
     if settings.get("password_command"):
         done = subprocess.run(shlex.split(settings["password_command"]),
                               capture_output=True, text=True, timeout=60)
         if done.returncode != 0:
             raise ImapError("password_command failed: " + done.stderr.strip())
         return done.stdout.splitlines()[0] if done.stdout else ""
-    if os.environ.get("ANTISPAM_IMAP_PASSWORD"):
-        return os.environ["ANTISPAM_IMAP_PASSWORD"]
+    # Cada cuenta, su variable: la contraseña de una nunca va al servidor de otra
+    for name in variables(account, main):
+        if os.environ.get(name):
+            return os.environ[name]
     if settings.get("password"):
         return settings["password"]
     raise ImapError("no IMAP password: set password_command in config.toml")
@@ -168,13 +183,15 @@ class Imap:
         self.caps: set[str] = set()
 
     @classmethod
-    def from_settings(cls, settings: dict) -> "Imap":
+    def from_settings(cls, settings: dict, account: str | None = None,
+                      main: bool = True) -> "Imap":
         if not settings.get("host") or not settings.get("user"):
             raise ImapError("set host and user in the [imap] table of config.toml")
         # El certificado puede escribirse con ~
         cafile = settings.get("cafile")
         cafile = os.path.expanduser(cafile) if cafile else None
-        return cls(settings["host"], settings["user"], password_from(settings),
+        return cls(settings["host"], settings["user"],
+                   password_from(settings, account, main),
                    int(settings.get("port", 993)), settings.get("security", "ssl"),
                    cafile, settings.get("folders"))
 
