@@ -67,7 +67,7 @@ not matter. Lines starting with `#` are comments. `contains:` is useful
 for senders that use a mailing service: `contains:casacultural`
 catches "Casa Cultural <news@some-mailer.com>" too.
 
-Messages go to Deleted Items, not further, so a mistake can be undone
+Messages are marked as read and go to Deleted Items, not further, so a mistake can be undone
 from there. Every message moved is written in
 `~/.local/state/py-antispam/moved.log`.
 

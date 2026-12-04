@@ -11,7 +11,7 @@ def message(mid, address, subject="Hi", name="", when=None):
     # Por omisión, recibido ahora mismo
     when = when or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"id": mid, "subject": subject, "from": box, "sender": box,
-            "receivedDateTime": when}
+            "receivedDateTime": when, "isRead": False}
 
 
 class FakeGraph:
@@ -21,6 +21,8 @@ class FakeGraph:
         self.folders = folders
         self.trash: list[dict] = []
         self.since: list = []
+        # Lo que pasó, en orden: ("read", id) o ("move", id)
+        self.actions: list[tuple[str, str]] = []
 
     def messages(self, folder, since=None):
         self.since.append(since)
@@ -29,7 +31,17 @@ class FakeGraph:
         yield from [m for m in self.folders.get(folder, [])
                     if m["receivedDateTime"] >= stamp]
 
+    def mark_read(self, mid):
+        self.actions.append(("read", mid))
+        for msgs in self.folders.values():
+            for m in msgs:
+                if m["id"] == mid:
+                    m["isRead"] = True
+                    return {"id": mid}
+        raise KeyError(mid)
+
     def move(self, mid, destination="deleteditems"):
+        self.actions.append(("move", mid))
         for msgs in self.folders.values():
             for m in msgs:
                 if m["id"] == mid:

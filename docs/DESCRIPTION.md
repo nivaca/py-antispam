@@ -6,7 +6,7 @@ Items, following rules written in a plain text file. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in three stages.
+Junk Email. Here I explain how it was made, in four stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -91,12 +91,22 @@ way to limit a pass. To keep a full scan light, each request asks for a
 thousand messages, Graph's maximum, instead of a hundred; the answers stay
 small, since only the sender, the subject and the date are asked for.
 
+4. Read before the trash
+------------------------
+
+A message moved to Deleted Items keeps its unread mark, and Outlook then
+shows the folder in bold with a count of new messages, as if something
+there needed attention. So every message is now marked as read just
+before it is moved, with one more request to Graph. The listing asks also
+for the read mark, so messages already read are moved without it. A dry
+run does neither.
+
 Testing
 -------
 
-There are 55 tests in six files, run in parallel by `tools/test.py`.
+There are 57 tests in six files, run in parallel by `tools/test.py`.
 They check the reading of the rules and when they match, the sweep of the
-folders against a fake mailbox (what moves, what stays, the log, the dry
+folders against a fake mailbox (what moves, what stays, the read mark, the log, the dry
 run, the limit of age when one is given), the Graph client with a fake connection (paging, the move request,
 the waits, the renewal of the token, the error messages), the two ways of
 signing in against a fake Entra (the browser way with a real server on

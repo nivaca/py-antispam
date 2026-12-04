@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicolas Vaughan
-"""Una pasada: revisa las bandejas, aplica las reglas y mueve a la
-papelera (Elementos eliminados) lo que coincida. Cada mensaje movido
+"""Una pasada: revisa las bandejas, aplica las reglas, y marca como
+leído y mueve a la papelera (Elementos eliminados) lo que coincida. Cada mensaje movido
 queda anotado en el registro, para poder ver después qué se fue y por qué.
 """
 
@@ -49,13 +49,17 @@ def find(graph, rules: list[Rule], folders, days: int | None = None) -> list[Hit
 
 def sweep(graph, rules: list[Rule], folders, days: int | None = None,
           dry_run: bool = False, log: Path | None = None, say=print) -> int:
-    """Move what matches to Deleted Items; how many were (or would be) moved."""
+    """Mark what matches as read and move it to Deleted Items; how many were
+    (or would be) moved."""
     if not rules:
         say("No rules yet: add some with 'antispam block'.")
         return 0
     hits = find(graph, rules, folders, days)
     for hit in hits:
         if not dry_run:
+            # Leído antes de ir a la papelera, para que no cuente como nuevo
+            if not hit.message.get("isRead"):
+                graph.mark_read(hit.message["id"])
             graph.move(hit.message["id"])
             # El registro se escribe mensaje por mensaje, por si algo falla
             if log:

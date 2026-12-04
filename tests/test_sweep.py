@@ -39,11 +39,21 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(len(log.splitlines()), 2)
         self.assertIn("[domain:casacultural.com]", log)
 
+    def test_marks_read_before_moving(self):
+        self.graph.folders["inbox"].append(
+            dict(message("5", "x@casacultural.com"), isRead=True))
+        sweep.sweep(self.graph, self.rules, ("inbox",), say=self.said.append)
+        # El no leído se marca primero; el ya leído solo se mueve
+        self.assertEqual(self.graph.actions,
+                         [("read", "1"), ("move", "1"), ("move", "5")])
+        self.assertTrue(all(m["isRead"] for m in self.graph.trash))
+
     def test_dry_run_moves_nothing(self):
         n = sweep.sweep(self.graph, self.rules, ("inbox", "junkemail"), 7,
                         dry_run=True, log=self.log, say=self.said.append)
         self.assertEqual(n, 2)
         self.assertEqual(self.graph.trash, [])
+        self.assertEqual(self.graph.actions, [])
         self.assertFalse(self.log.exists())
         self.assertTrue(all(s.startswith("would move") for s in self.said))
 

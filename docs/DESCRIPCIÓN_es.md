@@ -23,7 +23,7 @@ El programa es un paquete de Python, `antispam`, con ocho módulos:
 
 Se eligió Graph y no IMAP: IMAP en Microsoft 365 también exige OAuth y muchas organizaciones lo desactivan, mientras que Graph es lo que usa el mismo Outlook en la web. Las reglas viven en un archivo de texto, `rules.txt`, una por línea, de cuatro tipos: dirección exacta, dominio con sus subdominios, texto contenido en la dirección o el nombre del remitente, y expresión regular sobre el asunto.
 
-Los mensajes van a Elementos eliminados y no más allá; así un error se deshace desde Outlook. Cada mensaje movido queda en `moved.log` con la regla que lo atrapó.
+Los mensajes se marcan como leídos y van a Elementos eliminados, y no más allá: así un error se deshace desde Outlook, y la papelera no aparece con mensajes nuevos. Cada mensaje movido queda en `moved.log` con la regla que lo atrapó.
 
 ## Implementación
 
@@ -51,7 +51,7 @@ El segundo factor de autenticación no le pide nada al programa: la contraseña 
 
 ## Validación
 
-Hay 55 pruebas en seis archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; el aviso de sesión caducada, que sale una sola vez; y la línea de comandos, incluido el temporizador.
+Hay 57 pruebas en seis archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; el aviso de sesión caducada, que sale una sola vez; y la línea de comandos, incluido el temporizador.
 
 ## Plataforma
 

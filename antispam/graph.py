@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicolas Vaughan
 """Cliente mínimo de Microsoft Graph para el correo: listar los mensajes
-de una bandeja y moverlos a otra. Reintenta cuando Graph pide esperar
+de una bandeja, marcarlos como leídos y moverlos a otra. Reintenta cuando Graph pide esperar
 (429, 503) y renueva el token una vez si caduca a mitad de camino."""
 
 import json
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 BASE = "https://graph.microsoft.com/v1.0"
 # Campos que hacen falta para decidir; así las respuestas son pequeñas
-FIELDS = "id,subject,from,sender,receivedDateTime"
+FIELDS = "id,subject,from,sender,receivedDateTime,isRead"
 RETRIES = 5
 # Messages per page
 PAGE = 1000
@@ -86,6 +86,11 @@ class Graph:
             page = self.request("GET", url)
             yield from page.get("value", [])
             url = page.get("@odata.nextLink")
+
+    def mark_read(self, message_id: str) -> dict:
+        """Mark a message as read."""
+        mid = urllib.parse.quote(message_id, safe="")
+        return self.request("PATCH", f"/me/messages/{mid}", {"isRead": True})
 
     def move(self, message_id: str, destination: str = "deleteditems") -> dict:
         """Move a message to another folder (the Deleted Items, by default)."""

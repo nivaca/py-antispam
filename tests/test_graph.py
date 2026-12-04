@@ -74,6 +74,14 @@ class GraphTest(unittest.TestCase):
         self.assertTrue(req.full_url.endswith("/me/messages/A%2FB%3D/move"))
         self.assertEqual(json.loads(req.data), {"destinationId": "deleteditems"})
 
+    def test_mark_read(self):
+        self.answers = [{"id": "A"}]
+        self.graph().mark_read("A/B=")
+        req = self.requests[0]
+        self.assertEqual(req.get_method(), "PATCH")
+        self.assertTrue(req.full_url.endswith("/me/messages/A%2FB%3D"))
+        self.assertEqual(json.loads(req.data), {"isRead": True})
+
     def test_waits_when_throttled(self):
         self.answers = [http_error(429, retry_after="7"), http_error(503), {"ok": 1}]
         self.assertEqual(self.graph().request("GET", "/me"), {"ok": 1})
