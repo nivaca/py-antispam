@@ -14,7 +14,7 @@ so it also catches what the server's spam filter already put aside.
 - It can unsubscribe from the blocked senders that offer one-click
   unsubscribe, show which senders you never read and how often each rule
   acts, and send a weekly summary to the desktop.
-- A systemd timer runs it every few minutes.
+- A systemd timer runs it once a day (or as often as wanted).
 
 Requirements: Linux and Python 3.14 or later. It uses nothing but
 Python's standard library. Español: [README_es.md](README_es.md).
@@ -71,7 +71,7 @@ First steps
     antispam run --dry-run                     # what would be done
     antispam run                               # do it
     antispam restore                           # undo the last run
-    antispam timer install                     # run every 10 minutes
+    antispam timer install                     # run every day at 8:00
 
 `--tenant` is your organization's mail domain (or its tenant id). It is
 remembered with the session, so it is needed only at login. For an IMAP
@@ -227,14 +227,16 @@ notification, if anything was done. The weekly timer uses it.
 
 ### timer
 
-    antispam timer install [--every MINUTES] [--no-summary]
+    antispam timer install [--every WHEN] [--no-summary]
     antispam timer remove
 
 `install` writes systemd user timers in `~/.config/systemd/user/` and
 starts them: `py-antispam.timer` runs `antispam run --quiet --notify`
-every 10 minutes, or every MINUTES; `py-antispam-summary.timer` runs
-`antispam summary --notify` every Monday at 9:00 (or at the next start of
-the computer, if it was off). `--no-summary` leaves the summary out. No
+every day at 8:00, and `py-antispam-summary.timer` runs
+`antispam summary --notify` every Monday at 9:00. If the computer was off
+at that time, each runs at its next start. `--every` changes the first
+one: `weekly` (Mondays at 8:00), `hourly`, or a number of minutes between
+runs (`--every 30`); installing again replaces the schedule. `--no-summary` leaves the summary out. No
 root is needed; the timers run while you are logged in. The service runs
 the copy of the program it was installed from: after moving the source
 folder, install it again. `remove` stops the timers and deletes their

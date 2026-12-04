@@ -29,7 +29,7 @@ first steps:
   antispam run --dry-run                     what would be moved
   antispam run                               move it
   antispam restore                           undo the last run
-  antispam timer install                     run every 10 minutes
+  antispam timer install                     run every day at 8:00
 """
 
 
@@ -113,8 +113,9 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("timer", help="run automatically with systemd user timers")
     s.add_argument("action", choices=("install", "remove"))
-    s.add_argument("--every", type=int, default=10, metavar="MINUTES",
-                   help="minutes between runs (default: 10)")
+    s.add_argument("--every", type=timer.parse_every, default="daily", metavar="WHEN",
+                   help="daily (8:00, the default), weekly (Monday 8:00), hourly, "
+                        "or minutes between runs")
     s.add_argument("--no-summary", action="store_true",
                    help="without the weekly summary notification")
     return p
@@ -364,7 +365,7 @@ def cmd_timer(args, s, mb, hist, post) -> int:
     if args.action == "install":
         for p in timer.install(args.every, summary=not args.no_summary):
             print(f"wrote {p}")
-        print(f"The timer runs 'antispam run' every {args.every} minutes"
+        print(f"The timer runs 'antispam run' {timer.describe(args.every)}"
               + ("" if args.no_summary else ", and the summary every Monday") + ".")
     else:
         for p in timer.remove():

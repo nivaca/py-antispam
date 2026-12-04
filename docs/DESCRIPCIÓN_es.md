@@ -6,7 +6,7 @@ py-antispam lleva a la papelera el correo no deseado, según reglas que escribe 
 
 Nació de un problema concreto: un buzón universitario recibía cada semana correo promocional de remitentes bloqueados una y otra vez en Outlook. La lista de bloqueados de Microsoft 365 solo lleva los mensajes a Correo no deseado, nunca los elimina, y las reglas de la bandeja no se aplican a lo que el filtro de spam ya apartó. Los mensajes seguían llegando, a una carpeta o a la otra.
 
-Los primeros requisitos fueron pocos: actuar sobre las dos carpetas, sin pedir ni guardar la contraseña; reglas fáciles de escribir a mano; poder ver antes qué se movería y después qué se movió; correr solo, cada tantos minutos; marcar como leído lo que va a la papelera, y revisar el correo de cualquier fecha. El uso trajo otros: excepciones a una regla amplia, rescatar lo que el filtro aparta por error, deshacer lo hecho, darse de baja de los remitentes, saber qué reglas sirven y llevar lo mismo a buzones que no son de Microsoft.
+Los primeros requisitos fueron pocos: actuar sobre las dos carpetas, sin pedir ni guardar la contraseña; reglas fáciles de escribir a mano; poder ver antes qué se movería y después qué se movió; correr solo, una vez al día; marcar como leído lo que va a la papelera, y revisar el correo de cualquier fecha. El uso trajo otros: excepciones a una regla amplia, rescatar lo que el filtro aparta por error, deshacer lo hecho, darse de baja de los remitentes, saber qué reglas sirven y llevar lo mismo a buzones que no son de Microsoft.
 
 ## Diseño
 
@@ -53,7 +53,7 @@ La papelera y el correo no deseado se buscan por su uso especial (RFC 6154) o po
 
 ## Validación
 
-Hay 113 pruebas en nueve archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; y que coincidan las versiones, los registros de cambios y el paquete.
+Hay 115 pruebas en nueve archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; y que coincidan las versiones, los registros de cambios y el paquete.
 
 Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP solo se ha probado, por ahora, contra la conexión falsa.
 

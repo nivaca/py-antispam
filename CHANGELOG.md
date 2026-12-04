@@ -29,8 +29,8 @@ The first version.
 - `senders` counts each sender's messages and unread ones (`--never-read`
   keeps those never read), `stats` how often each rule acted, and
   `summary` what was done in the last days.
-- `timer install` runs the program every few minutes with a systemd user
-  timer, shows a desktop notification, once, when the session expires,
+- `timer install` runs the program once a day (or weekly, hourly, every
+  few minutes) with a systemd user timer, shows a desktop notification, once, when the session expires,
   and a summary of the week every Monday.
 - A signed RPM for Fedora, a ZIP and a `.tar.gz`, with `SHA256SUMS` and a
   signature of each; a man page.

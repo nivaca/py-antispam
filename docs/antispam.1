@@ -65,7 +65,7 @@ antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .B antispam timer
 .RB { install | remove }
 .RB [ \-\-every
-.IR MINUTES ]
+.IR WHEN ]
 .RB [ \-\-no\-summary ]
 .SH DESCRIPTION
 .B antispam
@@ -191,9 +191,12 @@ also shows it on the desktop, if anything was done.
 .B install
 writes and starts systemd user timers: one runs
 .B "antispam run \-\-quiet \-\-notify"
-every
-.I MINUTES
-(default 10), the other
+every day at 8:00, or as
+.B \-\-every
+says
+.RB ( weekly ,
+.BR hourly ,
+or a number of minutes); the other runs
 .B "antispam summary \-\-notify"
 every Monday at 9:00, unless
 .BR \-\-no\-summary .
@@ -308,7 +311,7 @@ antispam block "domain:region.example.gov & subject:invitación"
 antispam run \-\-dry\-run
 antispam restore \-\-from casacultural
 antispam unsubscribe \-\-dry\-run
-antispam timer install \-\-every 15
+antispam timer install
 .fi
 .SH AUTHOR
 Nicolas Vaughan <nicolasvaughan@proton.me>

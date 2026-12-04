@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in eight stages.
+Junk Email. Here I explain how it was made, in nine stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -197,10 +197,22 @@ yet. The RPM's `%check` runs the tests in parallel, as `tools/test.py`
 does. The manual page went into the package, and the README became a full
 reference, in English and Spanish.
 
+9. Once a day
+-------------
+
+At first the timer ran every ten minutes. That was more than I wanted:
+the promotional mail is no emergency. A weekly run, which I tried next,
+left it too long in the Inbox. So the timer now runs every day at 8:00,
+by the calendar (`OnCalendar`) and not by intervals; if the computer is
+off then, it runs at the next start. `--every` also takes `weekly`
+(Mondays at 8:00), `hourly` or a number of minutes. Installing the timer again
+replaces its schedule: it is restarted, since systemd keeps the old one
+in a timer that is already running.
+
 Testing
 -------
 
-There are 113 tests in nine files, run in parallel by `tools/test.py`,
+There are 115 tests in nine files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left

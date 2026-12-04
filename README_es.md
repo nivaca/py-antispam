@@ -16,7 +16,7 @@ lo que el filtro de spam del servidor ya apartó.
 - Puede darse de baja de los remitentes bloqueados que ofrecen la baja de
   un clic, mostrar qué remitentes nunca se leen y cuánto actúa cada regla,
   y mandar al escritorio un resumen semanal.
-- Un temporizador de systemd lo corre cada tantos minutos.
+- Un temporizador de systemd lo corre una vez al día (o con la frecuencia que se quiera).
 
 Requisitos: Linux y Python 3.14 o posterior. No usa nada fuera de la
 biblioteca estándar de Python. English: [README.md](README.md).
@@ -73,7 +73,7 @@ Primeros pasos
     antispam run --dry-run                     # qué se haría
     antispam run                               # hacerlo
     antispam restore                           # deshacer la última pasada
-    antispam timer install                     # correr cada 10 minutos
+    antispam timer install                     # correr cada día a las 8:00
 
 `--tenant` es el dominio del correo de la organización (o su identificador
 de inquilino). Queda guardado con la sesión: solo hace falta al entrar.
@@ -232,14 +232,17 @@ temporizador semanal.
 
 ### timer
 
-    antispam timer install [--every MINUTOS] [--no-summary]
+    antispam timer install [--every CUÁNDO] [--no-summary]
     antispam timer remove
 
 `install` escribe temporizadores de systemd del usuario en
 `~/.config/systemd/user/` y los pone en marcha: `py-antispam.timer` corre
-`antispam run --quiet --notify` cada 10 minutos, o cada MINUTOS;
+`antispam run --quiet --notify` cada día a las 8:00, y
 `py-antispam-summary.timer` corre `antispam summary --notify` cada lunes a
-las 9:00 (o al encender el computador, si estaba apagado). `--no-summary`
+las 9:00. Si el computador estaba apagado a esa hora, cada uno corre al
+encenderlo. `--every` cambia el primero: `weekly` (los lunes a las 8:00),
+`hourly` o un número de minutos entre pasadas (`--every 30`); instalarlo
+de nuevo reemplaza el horario. `--no-summary`
 deja fuera el resumen. No hace falta ser administrador; corren mientras la
 sesión del escritorio esté abierta. El servicio corre la copia del
 programa desde la que se instaló: si se mueve la carpeta del código, hay

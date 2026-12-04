@@ -179,13 +179,29 @@ class TimerTest(unittest.TestCase):
         self.assertIn("Persistent=true", u["py-antispam-summary.timer"])
         self.assertEqual(len(timer.units(10, summary=False)), 2)
 
+    def test_weekly(self):
+        u = timer.units("weekly")
+        self.assertIn("OnCalendar=Mon *-*-* 08:00:00", u["py-antispam.timer"])
+        self.assertIn("Persistent=true", u["py-antispam.timer"])
+        self.assertNotIn("OnUnitActiveSec", u["py-antispam.timer"])
+        self.assertIn("every Monday at 8:00", u["py-antispam.timer"])
+
+    def test_parse_every(self):
+        self.assertEqual(timer.parse_every("15"), 15)
+        self.assertEqual(timer.parse_every("Weekly"), "weekly")
+        for bad in ("0", "monthly", "-3", "1.5"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                timer.parse_every(bad)
+
     def test_install_and_remove(self):
         with tempfile.TemporaryDirectory() as d:
             calls = []
             with mock.patch.object(timer, "unit_dir", lambda: Path(d)):
                 written = timer.install(10, run=lambda cmd, check: calls.append(cmd))
                 self.assertEqual(len(written), 4)
-                self.assertIn(["systemctl", "--user", "enable", "--now",
+                self.assertIn(["systemctl", "--user", "enable", "py-antispam.timer",
+                               "py-antispam-summary.timer"], calls)
+                self.assertIn(["systemctl", "--user", "restart", "py-antispam.timer",
                                "py-antispam-summary.timer"], calls)
                 # Sin resumen: el de antes se quita
                 written = timer.install(10, summary=False, run=lambda cmd, check: None)

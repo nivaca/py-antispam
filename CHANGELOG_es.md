@@ -30,8 +30,8 @@ La primera versión.
 - `senders` cuenta los mensajes de cada remitente y los no leídos
   (`--never-read` deja los que nunca se leen), `stats` cuánto actuó cada
   regla, y `summary` qué se hizo en los últimos días.
-- `timer install` corre el programa cada tantos minutos con un
-  temporizador de systemd del usuario, avisa una vez en el escritorio
+- `timer install` corre el programa una vez al día (o cada semana, cada
+  hora, cada tantos minutos) con un temporizador de systemd del usuario, avisa una vez en el escritorio
   cuando la sesión caduca, y cada lunes muestra un resumen de la semana.
 - Un RPM firmado para Fedora, un ZIP y un `.tar.gz`, con `SHA256SUMS` y
   una firma de cada uno; una página de manual.
