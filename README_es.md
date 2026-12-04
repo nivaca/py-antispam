@@ -39,6 +39,15 @@ desde fuera, y ninguno de esos dos límites lo afecta.
 Instalación
 -----------
 
+En Fedora (44, 45 y rawhide), desde Copr:
+
+    sudo dnf copr enable nivaca/py-antispam
+    sudo dnf install py-antispam
+
+Copr construye cada versión con el mismo RPM de código, vuelve a correr
+las pruebas y firma los paquetes con su propia clave; `dnf` los actualiza
+junto con el resto del sistema.
+
 Cada versión en GitHub (https://github.com/nivaca/py-antispam/releases)
 trae un RPM para Fedora, un ZIP y un `.tar.gz` del código, `SHA256SUMS`,
 una firma (`.asc`) de cada uno y la clave pública que los firmó,
@@ -242,8 +251,7 @@ temporizador semanal.
 las 9:00. Si el computador estaba apagado a esa hora, cada uno corre al
 encenderlo. `--every` cambia el primero: `weekly` (los lunes a las 8:00),
 `hourly` o un número de minutos entre pasadas (`--every 30`); instalarlo
-de nuevo reemplaza el horario. `--no-summary`
-deja fuera el resumen. No hace falta ser administrador; corren mientras la
+de nuevo reemplaza el horario. `--no-summary` deja fuera el resumen. No hace falta ser administrador; corren mientras la
 sesión del escritorio esté abierta. El servicio corre la copia del
 programa desde la que se instaló: si se mueve la carpeta del código, hay
 que instalarlo de nuevo. `remove` detiene los temporizadores y borra sus

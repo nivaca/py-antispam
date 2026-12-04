@@ -28,7 +28,7 @@ Sin --publish solo construye y firma, en este orden:
 
 Con --publish, después (nunca con --working-tree):
 
-7. si hay proyecto en Copr (COPR), manda allí el RPM de código y espera
+7. manda a Copr (COPR) el RPM de código y espera
    el resultado: si falla, no se publica nada más;
 8. pone en HEAD la etiqueta vVERSIÓN firmada y la comprueba (git tag
    --verify); si la etiqueta ya está en otro commit, se detiene;
@@ -58,8 +58,8 @@ DIST = ROOT / "dist"
 SIGNING_KEY = "81870643CA221AF90C30554EBE6832CD35994948"
 PUBLIC_KEY = ROOT / "packaging" / "RPM-GPG-KEY-py-antispam"
 REPO = "nivaca/py-antispam"
-# Proyecto de Copr: aún no hay; con uno ("nivaca/py-antispam"), va primero
-COPR = None
+# Proyecto de Copr: va primero, y si falla no se publica nada más
+COPR = "nivaca/py-antispam"
 
 
 class Failed(Exception):

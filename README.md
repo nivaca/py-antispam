@@ -37,6 +37,15 @@ limit applies.
 Installing
 ----------
 
+On Fedora (44, 45 and rawhide), from Copr:
+
+    sudo dnf copr enable nivaca/py-antispam
+    sudo dnf install py-antispam
+
+Copr builds each version from the same source RPM, runs the tests again,
+and signs the packages with its own key; `dnf` updates them with the
+rest of the system.
+
 Each release on GitHub (https://github.com/nivaca/py-antispam/releases)
 has an RPM for Fedora, a ZIP and a `.tar.gz` of the source, `SHA256SUMS`,
 a signature (`.asc`) of each, and the public key that made them,
@@ -236,8 +245,9 @@ every day at 8:00, and `py-antispam-summary.timer` runs
 `antispam summary --notify` every Monday at 9:00. If the computer was off
 at that time, each runs at its next start. `--every` changes the first
 one: `weekly` (Mondays at 8:00), `hourly`, or a number of minutes between
-runs (`--every 30`); installing again replaces the schedule. `--no-summary` leaves the summary out. No
-root is needed; the timers run while you are logged in. The service runs
+runs (`--every 30`); installing again replaces the schedule.
+`--no-summary` leaves the summary out. No root is needed; the timers run
+while you are logged in. The service runs
 the copy of the program it was installed from: after moving the source
 folder, install it again. `remove` stops the timers and deletes their
 files.

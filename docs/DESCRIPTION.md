@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in nine stages.
+Junk Email. Here I explain how it was made, in ten stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -192,8 +192,7 @@ Last came the packaging, as in my other projects: an RPM for Fedora
 project's key and checked, before anything is published, with only the
 public key that goes with them; `SHA256SUMS` and its signature; and a
 signed tag. `tools/release.py` does it all in order, telling each step as
-it runs, and publishes only on GitHub, since there is no Copr project
-yet. The RPM's `%check` runs the tests in parallel, as `tools/test.py`
+it runs. The RPM's `%check` runs the tests in parallel, as `tools/test.py`
 does. The manual page went into the package, and the README became a full
 reference, in English and Spanish.
 
@@ -208,6 +207,17 @@ off then, it runs at the next start. `--every` also takes `weekly`
 (Mondays at 8:00), `hourly` or a number of minutes. Installing the timer again
 replaces its schedule: it is restarted, since systemd keeps the old one
 in a timer that is already running.
+
+10. Copr
+--------
+
+The first release went to GitHub only. Then I made a Copr project,
+`nivaca/py-antispam`, for Fedora 44, 45 and rawhide, so that the program
+installs and updates with `dnf` like the rest of my tools. Copr builds the
+same source RPM and runs the tests again on each Fedora; that is why it
+comes first in `tools/release.py`: if a build fails there, the tag is
+not made and nothing reaches GitHub. Version 0.1.0 was sent by hand, a
+few minutes after its release on GitHub.
 
 Testing
 -------
