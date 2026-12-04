@@ -43,6 +43,8 @@ class Settings:
     rules: Path = field(default_factory=lambda: config_dir() / "rules.txt")
     token: Path = field(default_factory=lambda: state_dir() / "token.json")
     log: Path = field(default_factory=lambda: state_dir() / "moved.log")
+    # Marca de que ya se avisó que la sesión caducó
+    notified: Path = field(default_factory=lambda: state_dir() / "expired-notified")
 
 
 def load(path: Path | None = None) -> Settings:

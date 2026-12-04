@@ -10,7 +10,7 @@ Los requisitos fueron pocos: actuar sobre las dos bandejas, sin pedir ni guardar
 
 ## Diseño
 
-El programa es un paquete de Python, `antispam`, con siete módulos:
+El programa es un paquete de Python, `antispam`, con ocho módulos:
 
 - `config`: las rutas (según XDG) y los ajustes opcionales de `config.toml`.
 - `auth`: el inicio de sesión OAuth 2.0 y la caché del token.
@@ -18,6 +18,7 @@ El programa es un paquete de Python, `antispam`, con siete módulos:
 - `rules`: la lectura de las reglas y la decisión de si un mensaje coincide.
 - `sweep`: una pasada por las bandejas, el registro y el recuento de remitentes.
 - `timer`: el temporizador de systemd del usuario.
+- `notify`: el aviso en el escritorio cuando la sesión caduca.
 - `cli`: la línea de comandos.
 
 Se eligió Graph y no IMAP: IMAP en Microsoft 365 también exige OAuth y muchas organizaciones lo desactivan, mientras que Graph es lo que usa el mismo Outlook en la web. Las reglas viven en un archivo de texto, `rules.txt`, una por línea, de cuatro tipos: dirección exacta, dominio con sus subdominios, texto contenido en la dirección o el nombre del remitente, y expresión regular sobre el asunto.
@@ -26,7 +27,7 @@ Los mensajes van a Elementos eliminados y no más allá; así un error se deshac
 
 ## Implementación
 
-Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 18 archivos y unas 1500 líneas.
+Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 17 archivos de Python y unas 1700 líneas.
 
 ### Inicio de sesión
 
@@ -40,9 +41,13 @@ Las peticiones se hacen con `urllib`. Se siguen las páginas de `@odata.nextLink
 
 Una línea con solo una dirección vale como `from:`, y una con solo un dominio, como `domain:`. Cada regla se comprueba al añadirla con `antispam block`, de modo que una expresión regular mal escrita nunca llega al archivo; si el archivo tiene una línea errónea, el mensaje dice su número. Se miran tanto el campo From como el Sender del mensaje.
 
+### Segundo factor y caducidad de la sesión
+
+El segundo factor de autenticación no le pide nada al programa: la contraseña y el segundo factor se escriben en la página de Microsoft, y el programa solo recibe el token. La sesión se renueva sola en cada pasada, pero puede caducar (una organización puede exigir entrar de nuevo cada tantos días, o tras un cambio de contraseña). Entonces `run --notify`, que es lo que corre el temporizador, muestra un aviso en el escritorio con `notify-send` o, si falta, directamente por D-Bus. Una marca en la carpeta de estado evita repetirlo cada diez minutos; se borra al entrar de nuevo o cuando una pasada funciona. Si el aviso no pudo mostrarse, no queda marca y se intenta otra vez.
+
 ## Validación
 
-Hay 41 pruebas en cinco archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; y la línea de comandos, incluido el temporizador.
+Hay 51 pruebas en seis archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; el aviso de sesión caducada, que sale una sola vez; y la línea de comandos, incluido el temporizador.
 
 ## Plataforma
 

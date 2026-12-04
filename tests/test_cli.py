@@ -17,7 +17,8 @@ class CliTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         d = Path(self.dir.name)
         self.settings = config.Settings(rules=d / "rules.txt", token=d / "token.json",
-                                        log=d / "moved.log")
+                                        log=d / "moved.log",
+                                        notified=d / "expired-notified")
         self.graph = FakeGraph({
             "inbox": [message("1", "promo@casacultural.com", "Oferta")],
             "junkemail": [message("2", "a@spam.net"), message("3", "b@spam.net")],
@@ -82,7 +83,7 @@ class CliTest(unittest.TestCase):
 class TimerTest(unittest.TestCase):
     def test_units(self):
         u = timer.units(15)
-        self.assertIn("-m antispam run --quiet", u["py-antispam.service"])
+        self.assertIn("-m antispam run --quiet --notify", u["py-antispam.service"])
         self.assertIn("OnUnitActiveSec=15min", u["py-antispam.timer"])
 
     def test_install_and_remove(self):

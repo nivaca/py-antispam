@@ -42,6 +42,13 @@ Then:
 The timer is a systemd user timer (no root needed). It runs while you are
 logged in. `timer remove` takes it away.
 
+Sign-in with two-factor authentication works as usual: the program only
+sends you to Microsoft's own sign-in page, and never sees the password or
+the second factor. The session then renews itself on each run. If it
+expires anyway (an organization may ask everyone to sign in again every
+so many days, or after a password change), the timer shows a desktop
+notification, once, saying to run `login` again.
+
 Rules
 -----
 

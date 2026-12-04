@@ -6,7 +6,7 @@ rules, log, status, timer y logout."""
 import argparse
 import sys
 
-from antispam import __version__, config, rules, sweep, timer
+from antispam import __version__, config, notify, rules, sweep, timer
 from antispam.auth import AuthError, Session
 from antispam.graph import Graph, GraphError
 
@@ -47,6 +47,8 @@ def parser() -> argparse.ArgumentParser:
                    help="only show what would be moved")
     s.add_argument("-q", "--quiet", action="store_true",
                    help="say nothing when nothing is moved")
+    s.add_argument("--notify", action="store_true",
+                   help="show a desktop notification if the session expired")
 
     s = sub.add_parser("senders", help="list who sends the most mail")
     s.add_argument("--days", type=int, default=30, help="how many days back (default: 30)")
@@ -80,7 +82,13 @@ def main(argv=None, settings: config.Settings | None = None, graph=None) -> int:
     try:
         settings = settings or config.load()
         return dispatch(args, settings, graph)
-    except (AuthError, GraphError, ValueError, OSError) as e:
+    except AuthError as e:
+        print(f"antispam: {e}", file=sys.stderr)
+        # Desde el temporizador nadie lee el error: se avisa en el escritorio
+        if args.command == "run" and args.notify:
+            notify.expired(settings.notified)
+        return 1
+    except (GraphError, ValueError, OSError) as e:
         print(f"antispam: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -100,6 +108,7 @@ def dispatch(args, s: config.Settings, graph) -> int:
             else:
                 sess.login_browser()
             inbox = Graph(sess.token).folder("inbox")
+            notify.clear(s.notified)
             print(f"Signed in. {inbox['displayName']}: "
                   f"{inbox['totalItemCount']} messages.")
         case "logout":
@@ -114,6 +123,8 @@ def dispatch(args, s: config.Settings, graph) -> int:
             days = args.days or s.days
             moved = sweep.sweep(g(), rules.load(s.rules), s.folders, days,
                                 dry_run=args.dry_run, log=s.log)
+            # La sesión funcionó: la próxima caducidad se avisa otra vez
+            notify.clear(s.notified)
             if moved or not args.quiet:
                 verb = "would be moved" if args.dry_run else "moved to Deleted Items"
                 print(f"{moved} messages {verb} (last {days} days).")

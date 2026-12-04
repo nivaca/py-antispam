@@ -29,7 +29,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory={ROOT}
-ExecStart={sys.executable} -m antispam run --quiet
+ExecStart={sys.executable} -m antispam run --quiet --notify
 """
     timer = f"""\
 [Unit]
