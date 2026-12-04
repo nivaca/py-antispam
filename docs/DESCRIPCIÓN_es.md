@@ -33,7 +33,7 @@ Los mensajes van a la papelera y no más allá. Cada acción queda en un histori
 
 ## Implementación
 
-Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 29 archivos de Python y unas 4300 líneas, con pruebas y herramientas.
+Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 30 archivos de Python y unas 5700 líneas, con pruebas y herramientas.
 
 ### Inicio de sesión
 
@@ -53,7 +53,7 @@ La papelera y el correo no deseado se buscan por su uso especial (RFC 6154) o po
 
 ## Validación
 
-Hay 115 pruebas en nueve archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; y que coincidan las versiones, los registros de cambios y el paquete.
+Hay 135 pruebas en diez archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; y el depósito para Zenodo, contra un Zenodo falso.
 
 Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP solo se ha probado, por ahora, contra la conexión falsa.
 
@@ -63,4 +63,4 @@ Corre en Linux con Python 3.14 o posterior. Los temporizadores usan systemd del 
 
 ## Ambiente
 
-Fue desarrollado en Fedora Linux por Nicolas Vaughan (nicolasvaughan@proton.me), en diciembre de 2026. El código está en https://github.com/nivaca/py-antispam, y las versiones en su página de versiones, con un RPM, un ZIP, un `.tar.gz`, `SHA256SUMS` y la firma de cada archivo. En Fedora se instala desde Copr (`sudo dnf copr enable nivaca/py-antispam` y `sudo dnf install py-antispam`; el proyecto compila para Fedora 44, 45 y rawhide, y vuelve a correr las pruebas en cada una) o con el RPM de la versión; también se corre desde la carpeta del código con `python3 -m antispam`. Los ajustes y las reglas están en `~/.config/py-antispam/` (`config.toml` y `rules.txt`); el token, el historial y la lista de mensajes perdonados, en `~/.local/state/py-antispam/`. `tools/build_rpm.py` construye el RPM y `tools/release.py` hace y publica cada versión: primero en Copr y, si allí compila, en GitHub. Se publica bajo la licencia GPL, versión 3 o posterior.
+Fue desarrollado en Fedora Linux por Nicolas Vaughan (nicolasvaughan@proton.me), en diciembre de 2026. El código está en https://github.com/nivaca/py-antispam, y las versiones en su página de versiones, con un RPM, un ZIP, un `.tar.gz`, `SHA256SUMS` y la firma de cada archivo. En Fedora se instala desde Copr (`sudo dnf copr enable nivaca/py-antispam` y `sudo dnf install py-antispam`; el proyecto compila para Fedora 44, 45 y rawhide, y vuelve a correr las pruebas en cada una) o con el RPM de la versión; también se corre desde la carpeta del código con `python3 -m antispam`. Los ajustes y las reglas están en `~/.config/py-antispam/` (`config.toml` y `rules.txt`); el token, el historial y la lista de mensajes perdonados, en `~/.local/state/py-antispam/`. `tools/build_rpm.py` construye el RPM y `tools/release.py` hace y publica cada versión: primero en Copr; si allí compila, en GitHub, y al final en Zenodo (`tools/zenodo.py`), donde cada versión queda con un DOI (el de todas: 10.5281/zenodo.24837269). Se publica bajo la licencia GPL, versión 3 o posterior.

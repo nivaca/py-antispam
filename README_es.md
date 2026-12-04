@@ -60,6 +60,10 @@ una firma (`.asc`) de cada uno y la clave pública que los firmó,
     sudo dnf install ./py-antispam-0.1.0-1.fc45.noarch.rpm
     antispam --help
 
+Cada versión queda también en Zenodo, con el código y los mismos archivos
+firmados: [10.5281/zenodo.24837269](https://doi.org/10.5281/zenodo.24837269)
+(este DOI lleva siempre a la versión más reciente).
+
 Sin el RPM no hay nada que compilar: se desempaca el código (o se clona)
 y se corre desde su carpeta,
 
@@ -480,8 +484,10 @@ Las pruebas usan un buzón falso, una conexión IMAP falsa y un servicio de
 entrada falso, y nunca tocan la red. `tools/build_rpm.py` y
 `tools/release.py` firman con la clave del proyecto y comprueban cada
 firma solo con la clave pública que se publica, antes de cualquier otra
-cosa; luego `--publish` pone la etiqueta (firmada y comprobada), sube el
-código y hace la versión en GitHub. El docstring al comienzo de
+cosa. Luego `--publish` publica, siempre en este orden: primero la
+compilación en Copr (si falla, no se publica nada más), después la
+etiqueta firmada y la versión en GitHub, y al final el depósito en Zenodo
+(`--no-zenodo` lo deja fuera). El docstring al comienzo de
 `tools/release.py` enumera cada paso.
 
 

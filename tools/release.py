@@ -4,7 +4,8 @@
 """Hace una versión de py-antispam, firmada, y si se pide la publica.
 
     python3 tools/release.py [--publish] [--working-tree] [--no-tests]
-                             [--notes-file ARCHIVO]
+                             [--notes-file ARCHIVO] [--no-zenodo]
+                             [--zenodo-draft]
 
 Sin --publish solo construye y firma, en este orden:
 
@@ -35,7 +36,15 @@ Con --publish, después (nunca con --working-tree):
 9. sube main y la etiqueta a origin (GitHub, la única forja);
 10. hace la versión en GitHub, o reemplaza sus archivos si ya existe; las
     notas son la sección de la versión en CHANGELOG.md, o --notes-file;
-11. borra build/release/: GitHub ya tiene esos archivos.
+11. reúne el depósito para Zenodo en build/zenodo/ (tools/zenodo.py
+    collect --packages: el código de la etiqueta y los archivos
+    publicados, firmados y comprobados) y lo sube con un DOI nuevo; con
+    --zenodo-draft queda como borrador, y con --no-zenodo no se sube;
+12. borra build/release/ y build/zenodo/: GitHub y Zenodo ya tienen esos
+    archivos.
+
+Siempre en este orden: Copr, GitHub, Zenodo. El token de Zenodo (de
+$ZENODO_TOKEN o del llavero) se revisa al empezar, antes de construir.
 """
 
 import argparse
@@ -117,6 +126,12 @@ class Release:
                 raise Failed(f"{tool} is not installed")
         if COPR and self.args.publish and shutil.which("copr-cli") is None:
             raise Failed("copr-cli is not installed")
+        # Sin token, Zenodo fallaría al final, con todo lo demás ya publicado
+        if self.args.publish and not self.args.no_zenodo and sh(
+                sys.executable, "tools/zenodo.py", "check-token",
+                check=False, capture=True).returncode:
+            raise Failed("Zenodo needs a token (see tools/zenodo.py check-token); "
+                         "--no-zenodo leaves it out")
         if sh("gpg", "--batch", "--list-secret-keys", SIGNING_KEY,
               check=False, capture=True).returncode:
             raise Failed(f"the signing key {SIGNING_KEY} is not in the keyring")
@@ -229,8 +244,17 @@ class Release:
                    "--jq", ".url")
         print(f"    {len(files)} files attached: {url}")
 
+    def zenodo_collect(self) -> None:
+        sh(sys.executable, "tools/zenodo.py", "collect", "--tag", self.tag, "--packages")
+
+    def zenodo_upload(self) -> None:
+        # Publicar no se deshace: el DOI queda; con --zenodo-draft, solo borrador
+        sh(sys.executable, "tools/zenodo.py", "upload",
+           *([] if self.args.zenodo_draft else ["--publish"]))
+
     def clean(self) -> None:
         shutil.rmtree(RELEASE, ignore_errors=True)
+        shutil.rmtree(ROOT / "build" / "zenodo", ignore_errors=True)
 
     def run(self) -> int:
         try:
@@ -250,7 +274,14 @@ class Release:
             self.step(f"Sign the tag {self.tag}", self.make_tag)
             self.step("Push main and the tag to GitHub", self.push)
             self.step("Make the release on GitHub", self.github)
-            self.step("Remove build/release/", self.clean)
+            if not self.args.no_zenodo:
+                self.step("Zenodo: collect the deposit in build/zenodo/, signed and checked",
+                          self.zenodo_collect)
+                self.step("Zenodo: upload the deposit" + (" as a draft (not published)"
+                                                           if self.args.zenodo_draft
+                                                           else " and publish it"),
+                          self.zenodo_upload)
+            self.step("Remove build/release/ and build/zenodo/", self.clean)
         except Failed as err:
             print(f"release.py: {err}", file=sys.stderr)
             return 1
@@ -263,13 +294,19 @@ def main(argv=None) -> int:
         prog="tools/release.py",
         description="Build, sign and (with --publish) release py-antispam.")
     parser.add_argument("--publish", action="store_true",
-                        help="(Copr, if any,) tag, push and make the release on GitHub")
+                        help="Copr, then tag, push and make the release on GitHub, "
+                             "then Zenodo")
     parser.add_argument("--working-tree", action="store_true",
                         help="build from the working tree, changes not committed included "
                              "(never with --publish)")
     parser.add_argument("--no-tests", action="store_true", help="do not run the tests")
     parser.add_argument("--notes-file", metavar="FILE",
                         help="the release notes (default: the version's section of CHANGELOG.md)")
+    parser.add_argument("--no-zenodo", action="store_true",
+                        help="with --publish: don't upload the deposit to Zenodo")
+    parser.add_argument("--zenodo-draft", action="store_true",
+                        help="with --publish: leave the Zenodo deposit as a draft, to "
+                             "publish later with tools/zenodo.py publish")
     args = parser.parse_args(argv)
     if args.publish and args.working_tree:
         parser.error("--publish cannot go with --working-tree")

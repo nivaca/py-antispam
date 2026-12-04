@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in ten stages.
+Junk Email. Here I explain how it was made, in eleven stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -219,10 +219,25 @@ comes first in `tools/release.py`: if a build fails there, the tag is
 not made and nothing reaches GitHub. Version 0.1.0 was sent by hand, a
 few minutes after its release on GitHub.
 
+11. Zenodo
+----------
+
+Then the program went to Zenodo too, which keeps each version with a DOI,
+as my other public projects are kept. The tool for that,
+`tools/zenodo.py`, is the one py-abbr uses, copied as it is, with its 20
+tests: it gathers the source of the tag and the files of the release,
+signs what is new and checks every signature with only the published key,
+and then uploads the deposit with `.zenodo.json` as its metadata and the
+README as its description. `tools/release.py` runs it last, after GitHub,
+and checks before building that there is a token, so that a release
+doesn't stop halfway. Version 0.1.0 was deposited by hand from the files
+already on GitHub; its DOI is 10.5281/zenodo.24837270, and
+10.5281/zenodo.24837269 leads always to the newest version.
+
 Testing
 -------
 
-There are 115 tests in nine files, run in parallel by `tools/test.py`,
+There are 135 tests in ten files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left
@@ -237,11 +252,11 @@ folders, the shape of the messages, MOVE and COPY, COPYUID, a renumbered
 folder, a whole pass and its undo); the unsubscribe headers and the
 one-click request; the two ways of signing in against a fake Entra (the
 browser way with a real server on localhost); the desktop notices; the
-command line and the timers; and that versions, changelogs and the
-package agree.
+command line and the timers; that versions, changelogs and the
+package agree; and the deposit for Zenodo, against a fake Zenodo.
 
 Besides the tests, every change that reads the mailbox was tried on my
 own Microsoft 365 mailbox with `--dry-run` before it was allowed to move
 anything. The IMAP class has been tried only against the fake connection
-so far. The program has 29 files of Python and about 4,300 lines, tests
+so far. The program has 30 files of Python and about 5,700 lines, tests
 and tools included.

@@ -58,6 +58,10 @@ a signature (`.asc`) of each, and the public key that made them,
     sudo dnf install ./py-antispam-0.1.0-1.fc45.noarch.rpm
     antispam --help
 
+Every release is also kept on Zenodo, with the source and the same signed
+files: [10.5281/zenodo.24837269](https://doi.org/10.5281/zenodo.24837269)
+(this DOI always leads to the newest version).
+
 Without the RPM there is nothing to build: unpack the source (or clone
 it) and run it from its folder,
 
@@ -468,8 +472,10 @@ Building and releasing
 The tests use a fake mailbox, a fake IMAP server connection and a fake
 sign-in service, and never touch the network. `tools/build_rpm.py` and
 `tools/release.py` sign with the project's key and check every signature
-with only the published public key before anything else; `--publish` then
-tags (a signed tag, checked), pushes and makes the release on GitHub. The
+with only the published public key before anything else. `--publish` then
+publishes, always in this order: the build on Copr first (if it fails,
+nothing else is published), then the signed tag and the release on
+GitHub, and last the deposit on Zenodo (`--no-zenodo` leaves it out). The
 docstring at the top of `tools/release.py` lists every step.
 
 
