@@ -1,0 +1,184 @@
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.\" Copyright (C) 2026 Nicolas Vaughan
+.TH ANTISPAM 1 "December 2026" "py-antispam 0.1.0" "User Commands"
+.SH NAME
+antispam \- move unwanted mail of a Microsoft 365 mailbox to Deleted Items
+.SH SYNOPSIS
+.B antispam login
+.RB [ \-\-tenant
+.IR TENANT ]
+.RB [ \-\-client\-id
+.IR ID ]
+.RB [ \-\-device ]
+.br
+.B antispam run
+.RB [ \-n | \-\-dry\-run ]
+.RB [ \-\-days
+.IR N ]
+.RB [ \-q | \-\-quiet ]
+.RB [ \-\-notify ]
+.br
+.B antispam senders
+.RB [ \-\-days
+.IR N ]
+.RB [ \-\-top
+.IR N ]
+.RB [ \-\-folder
+.IR FOLDER ]...
+.br
+.B antispam block
+.IR RULE ...
+.br
+.B antispam
+.RB { rules | status | logout }
+.br
+.B antispam log
+.RB [ \-n
+.IR N ]
+.br
+.B antispam timer
+.RB { install | remove }
+.RB [ \-\-every
+.IR MINUTES ]
+.SH DESCRIPTION
+.B antispam
+looks at the Inbox and the Junk Email folder of a Microsoft 365 mailbox,
+through Microsoft Graph, and moves the messages that match a rule to
+Deleted Items, marking them as read first.
+Every message moved is written in a log, with the rule that caught it.
+Unlike the Outlook block list, which only sends mail to Junk Email, it
+also acts on mail the spam filter has already put aside.
+.PP
+From the source folder, the program runs as
+.BR "python3 \-m antispam" .
+.SH COMMANDS
+.TP
+.B login
+Sign in.
+The browser opens on Microsoft's sign-in page, where the password and the
+second factor are typed; only a refresh token is kept.
+.B \-\-device
+gives instead a code to type at https://microsoft.com/devicelogin.
+.B \-\-tenant
+is the organization's mail domain or tenant id (default: the
+.B tenant
+setting, or
+.BR organizations );
+it is kept with the session.
+.B \-\-client\-id
+signs in with another application id.
+.TP
+.B logout
+Forget the session.
+.TP
+.B status
+Show the folders, their numbers of messages and unread messages, and how
+many rules there are.
+.TP
+.B run
+Move the matching messages, of any age, to Deleted Items.
+.B \-n
+or
+.B \-\-dry\-run
+only shows them.
+.BI \-\-days " N"
+looks only at the last
+.I N
+days.
+.B \-q
+or
+.B \-\-quiet
+prints nothing when nothing is moved.
+.B \-\-notify
+shows a desktop notification, once, if the session expired.
+.TP
+.B senders
+Count the messages of each sender address and show the
+.I N
+that send the most (default 30); senders already caught by a rule are
+marked with it.
+.B \-\-folder
+may be repeated.
+.TP
+.B block
+Add rules to the rules file, after checking them; repeated ones are
+skipped.
+.TP
+.B rules
+Show the rules file and its rules.
+.TP
+.B log
+Show the last
+.I N
+lines (default 20) of the log of moved messages.
+.TP
+.B timer
+.B install
+writes and starts a systemd user timer that runs
+.B "antispam run \-\-quiet \-\-notify"
+every
+.I MINUTES
+(default 10);
+.B remove
+stops it and deletes it.
+.SH RULES
+One rule per line, as
+.IR KIND : VALUE ;
+case does not matter, and lines starting with
+.B #
+are comments.
+.TP
+.BI from: address
+that exact sender address.
+.TP
+.BI domain: domain
+that domain and its subdomains.
+A bare domain, or \fB@\fIdomain\fR, means the same.
+.TP
+.BI contains: text
+that text in the sender's address or name.
+.TP
+.BI subject: regex
+a Python regular expression found in the subject.
+.PP
+A bare address means
+.BR from: .
+Both the From and the Sender of a message are looked at.
+.SH FILES
+.TP
+.I ~/.config/py-antispam/config.toml
+Settings (optional):
+.BR tenant ,
+.BR client_id ,
+.B folders
+(default
+.BR "[\(dqinbox\(dq, \(dqjunkemail\(dq]" ),
+.B days
+(default: no limit) and
+.BR rules .
+.TP
+.I ~/.config/py-antispam/rules.txt
+The rules.
+.TP
+.I ~/.local/state/py-antispam/token.json
+The session, readable only by its owner.
+.TP
+.I ~/.local/state/py-antispam/moved.log
+The log of moved messages.
+.TP
+.I ~/.config/systemd/user/py-antispam.service ", " py-antispam.timer
+The timer.
+.SH EXIT STATUS
+0 on success; 1 on an error (no session, an expired session, a wrong
+rule, an error of Graph); 130 if interrupted.
+.SH EXAMPLES
+.nf
+antispam login \-\-tenant example.edu
+antispam block contains:casacultural
+antispam run \-\-dry\-run
+antispam timer install \-\-every 15
+.fi
+.SH AUTHOR
+Nicolas Vaughan <nicolasvaughan@proton.me>
+.SH LICENSE
+GNU General Public License, version 3 or later.
