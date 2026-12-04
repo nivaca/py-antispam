@@ -1,6 +1,22 @@
 Cambios
 =======
 
+0.2.0 (aún sin publicar)
+------------------------
+
+- Varias cuentas: `config.toml` puede añadir tablas `[accounts.NOMBRE]` a
+  su cuenta principal, cada una un buzón de Microsoft 365 o IMAP, con las
+  mismas claves. `-a NOMBRE` elige una; sin él, `run`, `status`,
+  `senders`, `log`, `restore`, `unsubscribe` y `stats` pasan por todas, y
+  `summary` las suma en un solo aviso. Una cuenta que falla no detiene las
+  demás. El archivo de reglas es común; cada cuenta de más guarda su
+  propio historial y su estado.
+- `token_store = "keyring"` guarda el token de Microsoft 365 en el llavero
+  del escritorio en lugar de `token.json`, que pasa allí solo.
+- Una tabla `imap` vuelve IMAP una cuenta sin `backend = "imap"`.
+- El README explica cómo crear las contraseñas de aplicación de Gmail y
+  Fastmail, y por qué Microsoft 365 no puede usarse por IMAP.
+
 0.1.0 (2026-12-04)
 ------------------
 

@@ -3,16 +3,19 @@
 """La línea de comandos de py-antispam.
 
 Comandos: login, logout, status, run, senders, block, allow, keep,
-unblock, rules, log, restore, unsubscribe, stats, summary y timer. El
-buzón es Microsoft 365 (Graph) o, si config.toml lo dice, uno IMAP.
+unblock, rules, log, restore, unsubscribe, stats, summary y timer. Cada
+cuenta es un buzón de Microsoft 365 (Graph) o uno IMAP; los comandos que
+miran los buzones pasan por todas, o por las que diga -a.
 """
 
 import argparse
+import contextlib
 import sys
 import webbrowser
+from collections import Counter
 
-from antispam import (__version__, config, history as H, notify, rules,
-                      sweep, timer, unsubscribe)
+from antispam import (__version__, config, history as H, keyring, notify,
+                      rules, sweep, timer, unsubscribe)
 from antispam.auth import AuthError, Session
 from antispam.errors import MailboxError
 from antispam.graph import Graph
@@ -39,18 +42,27 @@ def parser() -> argparse.ArgumentParser:
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", action="version", version=f"py-antispam {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    # -a NAME vale en cada comando, después de su nombre
+    acct = argparse.ArgumentParser(add_help=False)
+    acct.add_argument("-a", "--account", action="append", metavar="NAME",
+                      help="only this account of config.toml (may be repeated; "
+                           "default: all of them, or the main one for login, "
+                           "logout and the rules)")
 
-    s = sub.add_parser("login", help="sign in to the mailbox")
+    def add(*a, **k):
+        return sub.add_parser(*a, parents=[acct], **k)
+
+    s = add("login", help="sign in to the mailbox")
     s.add_argument("--tenant", help="the organization's domain or tenant id "
                    "(default: from config.toml, or 'organizations')")
     s.add_argument("--client-id", help="the app (client) id to sign in with")
     s.add_argument("--device", action="store_true",
                    help="sign in with a code typed in any browser")
 
-    sub.add_parser("logout", help="forget the session")
-    sub.add_parser("status", help="show the folders and the rules")
+    add("logout", help="forget the session")
+    add("status", help="show the folders and the rules")
 
-    s = sub.add_parser("run", help="trash what the rules block, rescue what they keep")
+    s = add("run", help="trash what the rules block, rescue what they keep")
     s.add_argument("--days", type=int,
                    help="only mail of the last DAYS days (default: all of it)")
     s.add_argument("-n", "--dry-run", action="store_true",
@@ -60,7 +72,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--notify", action="store_true",
                    help="show a desktop notification if the session expired")
 
-    s = sub.add_parser("senders", help="list who sends the most mail")
+    s = add("senders", help="list who sends the most mail")
     s.add_argument("--days", type=int,
                    help="only mail of the last DAYS days (default: all of it)")
     s.add_argument("--top", type=int, default=30, help="how many to show (default: 30)")
@@ -72,18 +84,18 @@ def parser() -> argparse.ArgumentParser:
     for name, what in (("block", "add rules that send mail to the trash"),
                        ("allow", "add rules for mail that is never touched"),
                        ("keep", "add rules for mail to take out of Junk Email")):
-        s = sub.add_parser(name, help=what)
+        s = add(name, help=what)
         s.add_argument("rules", nargs="+", metavar="RULE")
 
-    s = sub.add_parser("unblock", help="remove rules (as written by 'rules')")
+    s = add("unblock", help="remove rules (as written by 'rules')")
     s.add_argument("rules", nargs="+", metavar="RULE")
 
-    sub.add_parser("rules", help="list the rules and where they are")
+    add("rules", help="list the rules and where they are")
 
-    s = sub.add_parser("log", help="show what was done lately")
+    s = add("log", help="show what was done lately")
     s.add_argument("-n", type=int, default=20, help="how many lines (default: 20)")
 
-    s = sub.add_parser("restore", help="move trashed mail back (default: the last run)")
+    s = add("restore", help="move trashed mail back (default: the last run)")
     s.add_argument("--rule", help="only what this rule trashed")
     s.add_argument("--from", dest="sender", metavar="TEXT",
                    help="only mail whose sender contains TEXT")
@@ -92,7 +104,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("-n", "--dry-run", action="store_true",
                    help="only show what would be restored")
 
-    s = sub.add_parser("unsubscribe", help="unsubscribe from the blocked senders")
+    s = add("unsubscribe", help="unsubscribe from the blocked senders")
     s.add_argument("senders", nargs="*", metavar="SENDER",
                    help="only senders whose address contains this (default: all)")
     s.add_argument("-n", "--dry-run", action="store_true",
@@ -103,15 +115,15 @@ def parser() -> argparse.ArgumentParser:
                    help="also senders already unsubscribed")
     s.add_argument("--days", type=int, help="only mail of the last DAYS days")
 
-    s = sub.add_parser("stats", help="how often each rule acted")
+    s = add("stats", help="how often each rule acted")
     s.add_argument("--days", type=int, help="only the last DAYS days")
 
-    s = sub.add_parser("summary", help="what was done in the last days")
+    s = add("summary", help="what was done in the last days")
     s.add_argument("--days", type=int, default=7, help="how many days (default: 7)")
     s.add_argument("--notify", action="store_true",
                    help="show it as a desktop notification (if anything was done)")
 
-    s = sub.add_parser("timer", help="run automatically with systemd user timers")
+    s = add("timer", help="run automatically with systemd user timers")
     s.add_argument("action", choices=("install", "remove"))
     s.add_argument("--every", type=timer.parse_every, default="daily", metavar="WHEN",
                    help="daily (8:00, the default), weekly (Monday 8:00), hourly, "
@@ -124,7 +136,12 @@ def parser() -> argparse.ArgumentParser:
 def session(settings: config.Settings, args=None) -> Session:
     tenant = getattr(args, "tenant", None) or settings.tenant
     client = getattr(args, "client_id", None) or settings.client_id
-    return Session(tenant, client, settings.token)
+    if settings.token_store == "keyring":
+        # El archivo de antes, si lo hay, pasa al llavero la primera vez
+        store = keyring.KeyringStore(settings.name, old=settings.token)
+    else:
+        store = settings.token
+    return Session(tenant, client, store)
 
 
 def open_mailbox(s: config.Settings):
@@ -135,23 +152,76 @@ def open_mailbox(s: config.Settings):
     return Graph(session(s).token)
 
 
+# Comandos que sin -a van por todas las cuentas; los demás, solo por una
+EVERY = {"status", "run", "senders", "log", "restore", "unsubscribe", "stats"}
+
+
+class Headed:
+    """Standard output that writes a header line before the first thing
+    an account says (and nothing if it says nothing, as run --quiet)."""
+
+    def __init__(self, out, header: str):
+        self.out, self.header = out, header
+
+    def write(self, text: str) -> int:
+        if text and self.header:
+            self.out.write(self.header)
+            self.header = ""
+        return self.out.write(text)
+
+    def flush(self) -> None:
+        self.out.flush()
+
+
+def choose(accounts: list[config.Settings], wanted, command: str) -> list[config.Settings]:
+    """The accounts a command goes through."""
+    if wanted:
+        names = {s.name: s for s in accounts}
+        missing = [w for w in wanted if w not in names]
+        if missing:
+            raise ValueError(f"no account {missing[0]!r} in config.toml "
+                             f"(there are: {', '.join(names)})")
+        return [names[w] for w in dict.fromkeys(wanted)]
+    return accounts if command in EVERY or command == "summary" else accounts[:1]
+
+
 def main(argv=None, settings: config.Settings | None = None, mailbox=None,
          post=None) -> int:
     args = parser().parse_args(argv)
     try:
-        settings = settings or config.load()
-        return dispatch(args, settings, mailbox, post)
-    except AuthError as e:
-        print(f"antispam: {e}", file=sys.stderr)
-        # Desde el temporizador nadie lee el error: se avisa en el escritorio
-        if args.command == "run" and args.notify:
-            notify.expired(settings.notified)
-        return 1
-    except (MailboxError, ValueError, OSError) as e:
+        # (las pruebas dan una cuenta hecha)
+        accounts = [settings] if settings else config.load_all()
+        chosen = choose(accounts, args.account, args.command)
+    except (ValueError, OSError) as e:
         print(f"antispam: {e}", file=sys.stderr)
         return 1
-    except KeyboardInterrupt:
-        return 130
+    # El resumen suma todas las cuentas: un solo aviso
+    if args.command == "summary":
+        return cmd_summary(args, [history_of(s) for s in chosen])
+    code = 0
+    for s in chosen:
+        name = f"{s.name}: " if len(chosen) > 1 else ""
+        out = Headed(sys.stdout, f"== {s.name}\n") if len(chosen) > 1 else sys.stdout
+        try:
+            with contextlib.redirect_stdout(out):
+                code = max(code, dispatch(args, s, mailbox, post))
+        except AuthError as e:
+            print(f"antispam: {name}{e}", file=sys.stderr)
+            # Desde el temporizador nadie lee el error: se avisa en el escritorio
+            if args.command == "run" and args.notify:
+                notify.expired(s.notified)
+            code = 1
+        except (MailboxError, ValueError, OSError) as e:
+            # Una cuenta que falla no detiene las demás
+            print(f"antispam: {name}{e}", file=sys.stderr)
+            code = 1
+        except KeyboardInterrupt:
+            return 130
+    return code
+
+
+def history_of(s: config.Settings) -> H.History:
+    return H.History(s.history, s.spared, legacy=s.log)
 
 
 def dispatch(args, s: config.Settings, mailbox, post) -> int:
@@ -164,7 +234,7 @@ def dispatch(args, s: config.Settings, mailbox, post) -> int:
             box = mailbox or open_mailbox(s)
         return box
 
-    hist = H.History(s.history, s.spared, legacy=s.log)
+    hist = history_of(s)
     try:
         return COMMANDS[args.command](args, s, mb, hist, post)
     finally:
@@ -178,7 +248,7 @@ def dispatch(args, s: config.Settings, mailbox, post) -> int:
 def cmd_login(args, s, mb, hist, post) -> int:
     if s.backend == "imap":
         names = mb().names()
-        print(f"Signed in to {s.imap.get('host')}.")
+        print(f"Signed in to {s.imap.get('host')} as {s.imap.get('user')}.")
         for logical in ("inbox", "junkemail", "deleteditems"):
             print(f"  {logical:<13} {names.get(logical, '(not found)')}")
         return 0
@@ -195,7 +265,8 @@ def cmd_login(args, s, mb, hist, post) -> int:
 
 def cmd_logout(args, s, mb, hist, post) -> int:
     if s.backend == "imap":
-        print("Nothing to forget: the IMAP password comes from config.toml.")
+        print("Nothing to forget: the IMAP password comes from config.toml "
+              "(or from the command it names).")
         return 0
     print("Signed out." if session(s).logout() else "There was no session.")
     return 0
@@ -344,8 +415,13 @@ def cmd_stats(args, s, mb, hist, post) -> int:
     return 0
 
 
-def cmd_summary(args, s, mb, hist, post) -> int:
-    actions, by_rule = sweep.summary(hist, args.days)
+def cmd_summary(args, hists: list[H.History]) -> int:
+    # Los recuentos de todas las cuentas, sumados
+    actions, by_rule = Counter(), Counter()
+    for hist in hists:
+        a, r = sweep.summary(hist, args.days)
+        actions.update(a)
+        by_rule.update(r)
     parts = [f"{actions[H.TRASH]} trashed"]
     for key, word in ((H.RESCUE, "rescued from Junk"), (H.RESTORE, "restored"),
                       (H.UNSUBSCRIBE, "unsubscribed")):
@@ -379,5 +455,5 @@ COMMANDS = {
     "allow": cmd_add, "keep": cmd_add, "unblock": cmd_unblock,
     "rules": cmd_rules, "log": cmd_log, "restore": cmd_restore,
     "unsubscribe": cmd_unsubscribe, "stats": cmd_stats,
-    "summary": cmd_summary, "timer": cmd_timer,
+    "timer": cmd_timer,
 }

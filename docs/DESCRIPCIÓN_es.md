@@ -1,4 +1,4 @@
-# py-antispam 0.1.0: descripción
+# py-antispam 0.2.0: descripción
 
 ## Análisis
 
@@ -10,10 +10,11 @@ Los primeros requisitos fueron pocos: actuar sobre las dos carpetas, sin pedir n
 
 ## Diseño
 
-El programa es un paquete de Python, `antispam`, con doce módulos:
+El programa es un paquete de Python, `antispam`, con trece módulos:
 
-- `config`: las rutas (según XDG) y los ajustes opcionales de `config.toml`.
+- `config`: las rutas (según XDG), los ajustes opcionales de `config.toml` y sus cuentas.
 - `auth`: el inicio de sesión OAuth 2.0 en Microsoft y la caché del token.
+- `keyring`: dónde se guarda ese token, en un archivo o en el llavero del escritorio.
 - `graph`: un cliente mínimo de Microsoft Graph.
 - `imap`: un buzón IMAP con la misma cara que el cliente de Graph.
 - `errors`: el error común de los dos buzones.
@@ -29,15 +30,17 @@ La decisión principal fue separar el buzón de todo lo demás. Los dos buzones 
 
 Cada regla tiene una acción y una o más condiciones unidas con `&`. Las acciones son `block` (a la papelera), `allow` (nunca se toca) y `keep` (sale del correo no deseado); si varias coinciden, gana `allow`, luego `keep` y luego `block`, sin importar el orden del archivo. Las condiciones miran la dirección, el dominio, el nombre, el asunto, los destinatarios o una cabecera.
 
+Hay una cuenta principal y, si se quiere, otras en tablas `[accounts.NOMBRE]` de `config.toml`, cada una de Microsoft 365 o IMAP. Comparten las reglas, pero cada una guarda su historial, porque el identificador de un mensaje IMAP no vale en otro servidor; los comandos que leen los buzones pasan por todas, o por las que diga `-a`, y una cuenta que falla no detiene las demás.
+
 Los mensajes van a la papelera y no más allá. Cada acción queda en un historial de líneas JSON con el identificador del mensaje y su Message-ID, y desde allí se deshace.
 
 ## Implementación
 
-Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 30 archivos de Python y unas 5700 líneas, con pruebas y herramientas.
+Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 32 archivos de Python y unas 6200 líneas, con pruebas y herramientas.
 
 ### Inicio de sesión
 
-Hay dos maneras de entrar a Microsoft 365: el navegador, con un código de autorización y PKCE y un pequeño servidor en localhost que recibe la respuesta, y un código de dispositivo. El programa entra como «Microsoft Graph Command Line Tools» y pide solo `Mail.ReadWrite` y `offline_access`. El token de actualización se guarda con permisos 0600; si caduca, el temporizador avisa una sola vez en el escritorio. En IMAP la contraseña sale de un comando, por lo general el llavero del escritorio.
+Hay dos maneras de entrar a Microsoft 365: el navegador, con un código de autorización y PKCE y un pequeño servidor en localhost que recibe la respuesta, y un código de dispositivo. El programa entra como «Microsoft Graph Command Line Tools» y pide solo `Mail.ReadWrite` y `offline_access`. El token de actualización se guarda en un archivo con permisos 0600 o en el llavero del escritorio; si caduca, el temporizador avisa una sola vez en el escritorio. En IMAP la contraseña sale de un comando, por lo general el llavero del escritorio.
 
 ### Graph
 
@@ -53,9 +56,9 @@ La papelera y el correo no deseado se buscan por su uso especial (RFC 6154) o po
 
 ## Validación
 
-Hay 135 pruebas en diez archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; y el depósito para Zenodo, contra un Zenodo falso.
+Hay 148 pruebas en once archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; el depósito para Zenodo, contra un Zenodo falso; las cuentas de `config.toml` y por cuáles pasa cada comando; y el token en un llavero falso, su paso desde el archivo de antes y que nunca se confunda con una contraseña IMAP.
 
-Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP solo se ha probado, por ahora, contra la conexión falsa.
+Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP se probó luego con buzones reales de Gmail y Fastmail: la entrada, las carpetas encontradas, `status`, `senders` y una simulación de las tres cuentas, también desde un servicio de systemd. Ninguna de las dos acepta la contraseña de la cuenta por IMAP, solo una de aplicación; Microsoft 365 no admite IMAP con contraseña, de modo que esa cuenta sigue en Graph.
 
 ## Plataforma
 
@@ -63,4 +66,4 @@ Corre en Linux con Python 3.14 o posterior. Los temporizadores usan systemd del 
 
 ## Ambiente
 
-Fue desarrollado en Fedora Linux por Nicolas Vaughan (nicolasvaughan@proton.me), en diciembre de 2026. El código está en https://github.com/nivaca/py-antispam, y las versiones en su página de versiones, con un RPM, un ZIP, un `.tar.gz`, `SHA256SUMS` y la firma de cada archivo. En Fedora se instala desde Copr (`sudo dnf copr enable nivaca/py-antispam` y `sudo dnf install py-antispam`; el proyecto compila para Fedora 44, 45 y rawhide, y vuelve a correr las pruebas en cada una) o con el RPM de la versión; también se corre desde la carpeta del código con `python3 -m antispam`. Los ajustes y las reglas están en `~/.config/py-antispam/` (`config.toml` y `rules.txt`); el token, el historial y la lista de mensajes perdonados, en `~/.local/state/py-antispam/`. `tools/build_rpm.py` construye el RPM y `tools/release.py` hace y publica cada versión: primero en Copr; si allí compila, en GitHub, y al final en Zenodo (`tools/zenodo.py`), donde cada versión queda con un DOI (el de todas: 10.5281/zenodo.24837269). Se publica bajo la licencia GPL, versión 3 o posterior.
+Fue desarrollado en Fedora Linux por Nicolas Vaughan (nicolasvaughan@proton.me), en diciembre de 2026. El código está en https://github.com/nivaca/py-antispam, y las versiones en su página de versiones, con un RPM, un ZIP, un `.tar.gz`, `SHA256SUMS` y la firma de cada archivo. En Fedora se instala desde Copr (`sudo dnf copr enable nivaca/py-antispam` y `sudo dnf install py-antispam`; el proyecto compila para Fedora 44, 45 y rawhide, y vuelve a correr las pruebas en cada una) o con el RPM de la versión; también se corre desde la carpeta del código con `python3 -m antispam`. Los ajustes y las reglas están en `~/.config/py-antispam/` (`config.toml` y `rules.txt`); el token (si no está en el llavero), el historial y la lista de mensajes perdonados, en `~/.local/state/py-antispam/`, y los de cada cuenta de más en `accounts/NOMBRE/`, dentro de esa carpeta. Las contraseñas IMAP no se escriben en `config.toml`: las da un comando, de ordinario `secret-tool`, desde el llavero. `tools/build_rpm.py` construye el RPM y `tools/release.py` hace y publica cada versión: primero en Copr; si allí compila, en GitHub, y al final en Zenodo (`tools/zenodo.py`), donde cada versión queda con un DOI (el de todas: 10.5281/zenodo.24837269). Se publica bajo la licencia GPL, versión 3 o posterior.

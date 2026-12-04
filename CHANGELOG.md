@@ -1,6 +1,22 @@
 Changes
 =======
 
+0.2.0 (not yet released)
+------------------------
+
+- Several accounts: `config.toml` may add `[accounts.NAME]` tables to its
+  main account, each a Microsoft 365 or an IMAP mailbox, with the same
+  keys. `-a NAME` chooses one; without it `run`, `status`, `senders`,
+  `log`, `restore`, `unsubscribe` and `stats` go through all of them, and
+  `summary` adds them up in one notice. One failing account does not stop
+  the others. The rules file is shared; each extra account keeps its own
+  history and state.
+- `token_store = "keyring"` keeps the Microsoft 365 token in the desktop's
+  keyring instead of `token.json`, which moves there by itself.
+- An `imap` table makes an account IMAP without `backend = "imap"`.
+- The README tells how to make the app passwords of Gmail and Fastmail,
+  and why Microsoft 365 cannot be used by IMAP.
+
 0.1.0 (2026-12-04)
 ------------------
 

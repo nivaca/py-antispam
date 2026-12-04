@@ -118,8 +118,9 @@ para la bandeja, el correo no deseado y la papelera.
 
 ### logout
 
-Olvida la sesión: borra el archivo del token. No cambia nada en el buzón
-ni en la cuenta de Microsoft. (Con IMAP no hay nada que olvidar.)
+Olvida la sesión: borra el token (de su archivo o del llavero). No cambia
+nada en el buzón ni en la cuenta de Microsoft. (Con IMAP no hay nada que
+olvidar.)
 
 ### status
 
@@ -332,7 +333,9 @@ Ajustes
 
 `~/.config/py-antispam/config.toml` es opcional:
 
+    # name = "trabajo"                  # el nombre de la cuenta (por omisión, main)
     tenant = "example.edu"              # la organización (Microsoft 365)
+    # token_store = "keyring"           # el token de la sesión en el llavero
     folders = ["inbox", "junkemail"]    # carpetas que se revisan
     # days = 30                         # solo los últimos 30 días (por omisión, todo)
     # client_id = "..."                 # otro identificador de aplicación
@@ -341,6 +344,53 @@ Ajustes
 
 Las claves desconocidas se ignoran. `XDG_CONFIG_HOME` y `XDG_STATE_HOME`
 cambian las carpetas, como de costumbre.
+
+Con `token_store = "keyring"`, el token de Microsoft 365 se guarda en el
+llavero del escritorio (mediante `secret-tool`, servicio
+`py-antispam-token`, cuenta el nombre de la cuenta) en lugar de
+`token.json`; un `token.json` de antes pasa allí solo la primera vez, y se
+borra.
+
+
+Varias cuentas
+--------------
+
+`config.toml` describe una cuenta con sus claves de primer nivel (la
+principal) y puede añadir otras, cada una en una tabla `[accounts.NOMBRE]`
+con las mismas claves. Una tabla `imap` dentro de ella la vuelve una
+cuenta IMAP:
+
+    name = "trabajo"                    # Microsoft 365, la cuenta principal
+    tenant = "example.edu"
+    token_store = "keyring"
+
+    [accounts.gmail.imap]
+    host = "imap.gmail.com"
+    user = "yo@gmail.com"
+    password_command = "secret-tool lookup service py-antispam account gmail"
+
+    [accounts.fastmail]
+    days = 90                           # cualquier clave del primer nivel
+    [accounts.fastmail.imap]
+    host = "imap.fastmail.com"
+    user = "yo@fastmail.com"
+    password_command = "secret-tool lookup service py-antispam account fastmail"
+
+Cada comando acepta `-a NOMBRE` (`--account`, después del nombre del
+comando, y repetible) para actuar solo sobre esa cuenta. Sin él, `run`,
+`status`, `senders`, `log`, `restore`, `unsubscribe` y `stats` pasan por
+todas las cuentas, cada una bajo una línea `== NOMBRE` (con `--quiet`,
+una cuenta que no hizo nada no dice nada); `summary` las suma todas en un
+solo aviso; `login`, `logout`, los comandos de reglas y `timer` toman la
+cuenta principal. Así el temporizador limpia todos los buzones, y una
+cuenta que falla (una contraseña rechazada, un servidor caído) se informa
+sin detener las demás.
+
+Las cuentas comparten el archivo de reglas, porque los mismos remitentes
+suelen escribir a todas las direcciones; `rules = "..."` en una cuenta le
+da un archivo propio. Cada cuenta de más guarda su historial, sus mensajes
+devueltos y su token en `~/.local/state/py-antispam/accounts/NOMBRE/`; la
+principal los guarda donde siempre.
 
 
 Buzones IMAP
@@ -359,7 +409,7 @@ en lugar de Microsoft 365. Las reglas, el historial, `restore`,
     # port = 993                         # el de siempre
     # security = "ssl"                   # o "starttls"
     # cafile = "~/bridge.pem"            # un certificado en el que confiar
-    password_command = "secret-tool lookup service py-antispam"
+    password_command = "secret-tool lookup service py-antispam account fastmail"
 
     # [imap.folders]                     # solo si no se encuentran solas
     # junkemail = "Spam"
@@ -367,7 +417,8 @@ en lugar de Microsoft 365. Las reglas, el historial, `restore`,
 
 La contraseña no se escribe en el archivo: `password_command` es un
 comando que la imprime (aquí, desde el llavero del escritorio; se guarda
-una vez con `secret-tool store --label=py-antispam service py-antispam`).
+una vez con `secret-tool store --label="py-antispam fastmail" service
+py-antispam account fastmail`, que la pide sin mostrarla).
 También sirve la variable de entorno `ANTISPAM_IMAP_PASSWORD`. Se acepta
 una clave `password`, pero entonces el archivo debe quedar privado
 (`chmod 600`).
@@ -380,12 +431,20 @@ nombres de carpeta con letras fuera de ASCII.
 
 Para algunos proveedores:
 
-- **Gmail**: `host = "imap.gmail.com"`. Con la verificación en dos pasos,
-  se crea una contraseña de aplicación (Cuenta de Google, Seguridad,
-  Contraseñas de aplicaciones) y se usa como contraseña.
+- **Gmail**: `host = "imap.gmail.com"`. Gmail rechaza por IMAP la
+  contraseña de la cuenta: hay que activar la verificación en dos pasos,
+  crear una contraseña de aplicación en
+  https://myaccount.google.com/apppasswords (16 letras, en grupos de
+  cuatro; los espacios no importan) y guardar esa. Las carpetas se
+  encuentran solas, en el idioma de la cuenta (`[Gmail]/Spam`,
+  `[Gmail]/Trash` o `[Gmail]/Papelera`...).
 - **Fastmail**: `host = "imap.fastmail.com"`, con una contraseña de
-  aplicación (Settings, Privacy & Security, App passwords) con acceso
-  IMAP.
+  aplicación (Settings, Privacy & Security, Manage app passwords and
+  access) con acceso a Mail (IMAP/POP/SMTP); la contraseña principal se
+  rechaza.
+- **Microsoft 365**: no por IMAP. Microsoft desactivó la entrada con
+  contraseña por IMAP, contraseñas de aplicación incluidas; se usa la
+  cuenta de Graph (la de siempre), que entra por el navegador.
 - **Proton Mail**: por medio de Proton Mail Bridge, que corre en el
   computador: `host = "127.0.0.1"`, `port = 1143`,
   `security = "starttls"`, el usuario y la contraseña que muestra Bridge,
@@ -404,7 +463,8 @@ Archivos
 |---------|--------|
 | `~/.config/py-antispam/config.toml` | los ajustes (opcional) |
 | `~/.config/py-antispam/rules.txt` | las reglas |
-| `~/.local/state/py-antispam/token.json` | la sesión de Microsoft 365 (solo el dueño puede leerla) |
+| `~/.local/state/py-antispam/token.json` | la sesión de Microsoft 365 (solo el dueño puede leerla), salvo que esté en el llavero |
+| `~/.local/state/py-antispam/accounts/NOMBRE/` | los mismos archivos de cada cuenta de más |
 | `~/.local/state/py-antispam/history.jsonl` | cada acción: cuándo, cuál, de qué carpeta a cuál, el identificador del mensaje, el remitente, la regla y el asunto |
 | `~/.local/state/py-antispam/spared.json` | los mensajes devueltos, que las pasadas no tocan |
 | `~/.local/state/py-antispam/expired-notified` | marca de que ya se avisó que la sesión caducó |

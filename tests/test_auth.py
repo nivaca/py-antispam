@@ -3,6 +3,7 @@
 """Pruebas del inicio de sesión, sin red: Entra lo imita una función."""
 
 import stat
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -11,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 from antispam.auth import AuthError, Session
+from antispam.keyring import SERVICE, KeyringError, KeyringStore
 
 
 class Clock:
@@ -130,6 +132,73 @@ class AuthTest(unittest.TestCase):
         with self.assertRaisesRegex(AuthError, "does not match"):
             s.login_browser(say=lambda m: None, open_url=browser, wait=20)
         self.assertEqual(self.calls, [])
+
+
+class FakeSecretTool:
+    """secret-tool, with the keyring in a dictionary."""
+
+    def __init__(self):
+        self.items = {}
+
+    def __call__(self, argv, input=None, **kw):
+        verb, rest = argv[1], [a for a in argv[2:] if not a.startswith("--label=")]
+        key = tuple(rest)
+        out, code = "", 0
+        if verb == "store":
+            self.items[key] = input
+        elif verb == "lookup":
+            out = self.items.get(key, "")
+            code = 0 if out else 1
+        elif verb == "clear":
+            self.items.pop(key, None)
+        return subprocess.CompletedProcess(argv, code, out, "")
+
+
+class KeyringTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.old = Path(self.dir.name) / "token.json"
+        self.tool = FakeSecretTool()
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def session(self, answers=()):
+        answers = list(answers)
+        store = KeyringStore("work", old=self.old, run=self.tool)
+        return Session("t", "cid", store, post=lambda url, data: answers.pop(0))
+
+    def test_token_goes_to_the_keyring(self):
+        s = self.session()
+        s.save({"access_token": "AT", "refresh_token": "RT", "expires_in": 3600})
+        self.assertFalse(self.old.exists())
+        key = ("service", SERVICE, "account", "work")
+        self.assertIn('"refresh_token": "RT"', self.tool.items[key])
+        self.assertEqual(self.session().token(), "AT")
+        self.assertTrue(self.session().logout())
+        self.assertEqual(self.tool.items, {})
+        self.assertFalse(self.session().logout())
+
+    def test_old_file_moves_into_the_keyring(self):
+        Session("t", "cid", self.old).save({"access_token": "AT", "refresh_token": "RT",
+                                            "expires_in": 3600})
+        self.assertEqual(self.session().token(), "AT")
+        # El archivo ya no está: el token vive en el llavero
+        self.assertFalse(self.old.exists())
+        self.assertEqual(len(self.tool.items), 1)
+
+    def test_not_the_imap_password(self):
+        # La contraseña IMAP de la misma cuenta no se toma por un token
+        self.tool.items[("service", "py-antispam", "account", "work")] = "secret"
+        with self.assertRaisesRegex(AuthError, "not signed in"):
+            self.session().token()
+
+    def test_missing_secret_tool(self):
+        def missing(argv, **kw):
+            raise FileNotFoundError(argv[0])
+        store = KeyringStore("x", run=missing)
+        with self.assertRaisesRegex(KeyringError, "secret-tool is missing"):
+            store.read()
 
 
 if __name__ == "__main__":

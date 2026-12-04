@@ -6,14 +6,13 @@ Hay dos maneras de entrar: en el navegador (código de autorización con
 PKCE y una redirección a http://localhost) o con un código de dispositivo
 que se escribe en https://microsoft.com/devicelogin. No se guarda ninguna
 contraseña: solo el token de actualización, en un archivo que solo el
-dueño puede leer. Todo usa la biblioteca estándar de Python.
+dueño puede leer o en el llavero del escritorio (antispam.keyring). Todo usa la biblioteca estándar de Python.
 """
 
 import base64
 import hashlib
 import http.server
 import json
-import os
 import secrets
 import time
 import urllib.error
@@ -21,6 +20,8 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
+
+from antispam.keyring import FileStore
 
 # Permiso de leer y mover el correo propio; offline_access da el token
 # de actualización
@@ -58,11 +59,12 @@ def describe(answer: dict) -> str:
 class Session:
     """The OAuth session: login, token cache and refresh."""
 
-    def __init__(self, tenant: str, client_id: str, cache: Path,
+    def __init__(self, tenant: str, client_id: str, cache,
                  post=post_form, sleep=time.sleep, now=time.time):
         self.tenant = tenant
         self.client_id = client_id
-        self.cache = cache
+        # Un archivo (Path) o cualquier almacén con read, write y delete
+        self.cache = FileStore(cache) if isinstance(cache, Path) else cache
         self.post = post
         self.sleep = sleep
         self.now = now
@@ -74,9 +76,10 @@ class Session:
     # --- caché del token ---
 
     def load(self) -> dict | None:
+        text = self.cache.read()
         try:
-            return json.loads(self.cache.read_text())
-        except (OSError, ValueError):
+            return json.loads(text) if text else None
+        except ValueError:
             return None
 
     def save(self, answer: dict, old: dict | None = None) -> dict:
@@ -90,21 +93,12 @@ class Session:
             "tenant": self.tenant,
             "client_id": self.client_id,
         }
-        self.cache.parent.mkdir(parents=True, exist_ok=True)
-        # Se crea con permisos 0600 antes de escribir nada en él
-        fd = os.open(self.cache, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            json.dump(tok, f)
-        os.chmod(self.cache, 0o600)
+        self.cache.write(json.dumps(tok))
         return tok
 
     def logout(self) -> bool:
         """Forget the session. True if there was one."""
-        try:
-            self.cache.unlink()
-            return True
-        except FileNotFoundError:
-            return False
+        return self.cache.delete()
 
     # --- token de acceso ---
 

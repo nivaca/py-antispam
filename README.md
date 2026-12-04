@@ -115,9 +115,9 @@ found for the inbox, the junk mail and the trash.
 
 ### logout
 
-Forgets the session: deletes the token file. Nothing changes in the
-mailbox or in your Microsoft account. (With IMAP there is nothing to
-forget.)
+Forgets the session: deletes the token (from its file, or from the
+keyring). Nothing changes in the mailbox or in your Microsoft account.
+(With IMAP there is nothing to forget.)
 
 ### status
 
@@ -326,7 +326,9 @@ Settings
 
 `~/.config/py-antispam/config.toml` is optional:
 
+    # name = "work"                     # the account's name (default: main)
     tenant = "example.edu"              # the organization (Microsoft 365)
+    # token_store = "keyring"           # the sign-in token in the keyring
     folders = ["inbox", "junkemail"]    # folders to look at
     # days = 30                         # only the last 30 days (default: all)
     # client_id = "..."                 # another app id to sign in with
@@ -335,6 +337,51 @@ Settings
 
 Unknown keys are ignored. `XDG_CONFIG_HOME` and `XDG_STATE_HOME` move the
 folders, as usual.
+
+With `token_store = "keyring"`, the Microsoft 365 token is kept in the
+desktop's keyring (through `secret-tool`, service `py-antispam-token`,
+account the account's name) instead of `token.json`; a `token.json` of
+before moves there by itself the first time, and is deleted.
+
+
+Several accounts
+----------------
+
+`config.toml` describes one account with its top-level keys (the main
+one), and may add others, each in a table `[accounts.NAME]` with the same
+keys. A table `imap` in it makes the account an IMAP one:
+
+    name = "work"                       # Microsoft 365, the main account
+    tenant = "example.edu"
+    token_store = "keyring"
+
+    [accounts.gmail.imap]
+    host = "imap.gmail.com"
+    user = "me@gmail.com"
+    password_command = "secret-tool lookup service py-antispam account gmail"
+
+    [accounts.fastmail]
+    days = 90                           # any key of the top level
+    [accounts.fastmail.imap]
+    host = "imap.fastmail.com"
+    user = "me@fastmail.com"
+    password_command = "secret-tool lookup service py-antispam account fastmail"
+
+Every command takes `-a NAME` (`--account`, after the command's name, and
+may be repeated) to act on that account only. Without it, `run`,
+`status`, `senders`, `log`, `restore`, `unsubscribe` and `stats` go
+through every account, each under a line `== NAME` (with `--quiet`, an
+account that did nothing says nothing); `summary` adds them all up in one
+notice; `login`, `logout`, the rule commands and `timer` take the main
+account. So the timer cleans every mailbox, and an account that fails
+(a password refused, a server down) is reported without stopping the
+others.
+
+The accounts share the rules file, since the same senders tend to write
+to every address; `rules = "..."` in an account gives it a file of its
+own. Each extra account keeps its history, its restored messages and its
+token in `~/.local/state/py-antispam/accounts/NAME/`; the main account
+keeps them where they always were.
 
 
 IMAP mailboxes
@@ -353,7 +400,7 @@ where and how:
     # port = 993                         # the default
     # security = "ssl"                   # or "starttls"
     # cafile = "~/bridge.pem"            # a certificate to trust
-    password_command = "secret-tool lookup service py-antispam"
+    password_command = "secret-tool lookup service py-antispam account fastmail"
 
     # [imap.folders]                     # only if not found by themselves
     # junkemail = "Spam"
@@ -361,7 +408,8 @@ where and how:
 
 The password is not written in the file: `password_command` is a command
 that prints it (here, from the desktop's keyring; store it once with
-`secret-tool store --label=py-antispam service py-antispam`). The
+`secret-tool store --label="py-antispam fastmail" service py-antispam
+account fastmail`, which asks for it without showing it). The
 environment variable `ANTISPAM_IMAP_PASSWORD` works too. A `password` key
 is accepted, but then keep the file private (`chmod 600`).
 
@@ -373,11 +421,18 @@ outside ASCII are not supported.
 
 For some providers:
 
-- **Gmail**: `host = "imap.gmail.com"`. With two-step verification on,
-  make an app password (Google Account, Security, App passwords) and use
-  it as the password.
+- **Gmail**: `host = "imap.gmail.com"`. Gmail refuses the account's own
+  password over IMAP: turn on two-step verification, make an app
+  password at https://myaccount.google.com/apppasswords (16 letters,
+  shown in groups of four; the spaces don't matter) and store that one.
+  The folders are found by themselves, in the account's language
+  (`[Gmail]/Spam`, `[Gmail]/Trash` or `[Gmail]/Papelera`...).
 - **Fastmail**: `host = "imap.fastmail.com"`, with an app password
-  (Settings, Privacy & Security, App passwords), with IMAP access.
+  (Settings, Privacy & Security, Manage app passwords and access) with
+  access to Mail (IMAP/POP/SMTP); the main password is refused.
+- **Microsoft 365**: not by IMAP. Microsoft has turned off password
+  sign-in for IMAP, app passwords included; use the Graph account (the
+  default), which signs in through the browser.
 - **Proton Mail**: through Proton Mail Bridge, which runs on the
   computer: `host = "127.0.0.1"`, `port = 1143`, `security = "starttls"`,
   the user and password that Bridge shows, and `cafile` = the certificate
@@ -395,7 +450,8 @@ Files
 |------|------|
 | `~/.config/py-antispam/config.toml` | settings (optional) |
 | `~/.config/py-antispam/rules.txt` | the rules |
-| `~/.local/state/py-antispam/token.json` | the Microsoft 365 session (readable only by you) |
+| `~/.local/state/py-antispam/token.json` | the Microsoft 365 session (readable only by you), unless it is in the keyring |
+| `~/.local/state/py-antispam/accounts/NAME/` | the same files for each extra account |
 | `~/.local/state/py-antispam/history.jsonl` | every action: when, which, from which folder to which, the message's id, sender, rule and subject |
 | `~/.local/state/py-antispam/spared.json` | the restored messages, which runs leave alone |
 | `~/.local/state/py-antispam/expired-notified` | mark that the expiry notice was shown |

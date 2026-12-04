@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
 .\" Copyright (C) 2026 Nicolas Vaughan
-.TH ANTISPAM 1 "December 2026" "py-antispam 0.1.0" "User Commands"
+.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.0" "User Commands"
 .SH NAME
 antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .SH SYNOPSIS
@@ -80,6 +80,33 @@ also acts on mail the spam filter has already put aside.
 .PP
 From the source folder, the program runs as
 .BR "python3 \-m antispam" .
+.SH ACCOUNTS
+.B config.toml
+describes a main account with its top-level keys and may add others in
+tables
+.BI [accounts. NAME ]
+with the same keys; a table
+.B imap
+in one makes it an IMAP account.
+Every command takes
+.B \-a
+.I NAME
+.RB ( \-\-account ,
+after the command, repeatable) to act on that account only.
+Without it,
+.BR run ,
+.BR status ,
+.BR senders ,
+.BR log ,
+.BR restore ,
+.B unsubscribe
+and
+.B stats
+go through every account, each under a line
+.BI "== " NAME\fR;
+.B summary
+adds them up; the other commands take the main account.
+The accounts share the rules file.
 .SH COMMANDS
 .TP
 .B login
@@ -99,7 +126,8 @@ signs in with another application id.
 With an IMAP mailbox, it connects and shows the folders found.
 .TP
 .B logout
-Forget the Microsoft 365 session.
+Forget the Microsoft 365 session (the token file, or its entry in the
+keyring).
 .TP
 .B status
 Show the folders, their numbers of messages and unread messages, and the
@@ -255,8 +283,10 @@ Both the From and the Sender of a message are looked at.
 .TP
 .I ~/.config/py-antispam/config.toml
 Settings (optional):
+.BR name ,
 .BR backend " (" graph " or " imap ),
 .BR tenant ,
+.BR token_store " (" file " or " keyring ),
 .BR client_id ,
 .B folders
 (default
@@ -274,13 +304,22 @@ table:
 .BR cafile ,
 .B password_command
 and
-.BR [imap.folders] .
+.BR [imap.folders] ;
+and the tables
+.BI [accounts. NAME ]
+of the other accounts, with the same keys.
 .TP
 .I ~/.config/py-antispam/rules.txt
 The rules.
 .TP
 .I ~/.local/state/py-antispam/token.json
-The Microsoft 365 session, readable only by its owner.
+The Microsoft 365 session, readable only by its owner; with
+.BR "token_store = \(dqkeyring\(dq" ,
+in the desktop's keyring instead (service
+.BR py\-antispam\-token ).
+.TP
+.I ~/.local/state/py-antispam/accounts/NAME/
+The same files, for each extra account.
 .TP
 .I ~/.local/state/py-antispam/history.jsonl
 Every action, one JSON object per line.
@@ -309,6 +348,7 @@ antispam block contains:casacultural
 antispam allow domain:example.edu
 antispam block "domain:region.example.gov & subject:invitación"
 antispam run \-\-dry\-run
+antispam status \-a gmail
 antispam restore \-\-from casacultural
 antispam unsubscribe \-\-dry\-run
 antispam timer install

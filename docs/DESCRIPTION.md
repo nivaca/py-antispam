@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in eleven stages.
+Junk Email. Here I explain how it was made, in twelve stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -234,10 +234,44 @@ doesn't stop halfway. Version 0.1.0 was deposited by hand from the files
 already on GitHub; its DOI is 10.5281/zenodo.24837270, and
 10.5281/zenodo.24837269 leads always to the newest version.
 
+12. Three mailboxes
+-------------------
+
+Spam does not come only to the university address. I wanted the same
+rules on my Gmail and Fastmail mailboxes too, and the IMAP class was
+already there; what was missing was more than one account at a time.
+`config.toml` keeps its top-level keys for the main account, and each
+other one goes in an `[accounts.NAME]` table with the same keys, an
+`imap` table in it being enough to make it IMAP. The commands that read
+the mailboxes go through all of them, each under a line with its name,
+and `-a NAME` picks one; the summary adds them up, so the Monday notice
+is still one. An account that fails is reported and the others go on,
+which matters for the timer: a refused password in one mailbox must not
+leave the others unswept. The rules are shared, since the same senders
+write everywhere, but each account keeps its own history, because an
+IMAP message's id means nothing on another server.
+
+The passwords stay out of the file. Each IMAP account names a command
+that prints its password (`secret-tool`, from the desktop's keyring),
+and with that the Microsoft token looked out of place in a file of its
+own: `token_store = "keyring"` puts it in the keyring too, under another
+service name, so that the search for a password never finds a token. The
+old `token.json` moves there by itself the first time, with no need to
+sign in again.
+
+Trying it on the real mailboxes taught the rest. Gmail and Fastmail
+refuse the account's own password over IMAP and want an app password,
+and a pasted password can arrive cut; the README now says what an app
+password looks like. Gmail gives its folders in the account's language,
+which the special-use roles take care of. Microsoft 365 cannot be read
+this way at all: it has turned off password sign-in for IMAP, so that
+account stays on Graph. The timer reads the keyring from its systemd
+service as well, which I checked by running `status` the same way.
+
 Testing
 -------
 
-There are 135 tests in ten files, run in parallel by `tools/test.py`,
+There are 148 tests in eleven files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left
@@ -253,10 +287,15 @@ folder, a whole pass and its undo); the unsubscribe headers and the
 one-click request; the two ways of signing in against a fake Entra (the
 browser way with a real server on localhost); the desktop notices; the
 command line and the timers; that versions, changelogs and the
-package agree; and the deposit for Zenodo, against a fake Zenodo.
+package agree; the deposit for Zenodo, against a fake Zenodo; the
+accounts of `config.toml`, which ones a command goes through, the headers,
+an account that fails, the summary of all of them; and the token in a
+fake keyring, its move from the old file, and that it is never taken for
+an IMAP password.
 
 Besides the tests, every change that reads the mailbox was tried on my
 own Microsoft 365 mailbox with `--dry-run` before it was allowed to move
-anything. The IMAP class has been tried only against the fake connection
-so far. The program has 30 files of Python and about 5,700 lines, tests
-and tools included.
+anything. The IMAP class was then tried on a Gmail and a Fastmail
+mailbox: signing in, the folders found, `status`, `senders` and a dry run
+of all three accounts, also from a systemd service. The program has 32
+files of Python and about 6,200 lines, tests and tools included.
