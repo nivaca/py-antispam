@@ -1,8 +1,8 @@
 Changes
 =======
 
-0.2.1 (not yet released)
-------------------------
+0.2.1 (2026-12-04)
+------------------
 
 - The timers belong to the desktop session: they start at login and stop
   at logout, instead of starting at boot. Before, with lingering on, a

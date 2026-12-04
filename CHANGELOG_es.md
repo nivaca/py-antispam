@@ -1,8 +1,8 @@
 Cambios
 =======
 
-0.2.1 (aún sin publicar)
-------------------------
+0.2.1 (2026-12-04)
+------------------
 
 - Los temporizadores pertenecen a la sesión del escritorio: empiezan al
   entrar y se detienen al salir, en lugar de empezar con el arranque.
