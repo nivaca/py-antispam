@@ -1,8 +1,8 @@
 Changes
 =======
 
-0.2.0 (not yet released)
-------------------------
+0.2.0 (2026-12-04)
+------------------
 
 - Several accounts: `config.toml` may add `[accounts.NAME]` tables to its
   main account, each a Microsoft 365 or an IMAP mailbox, with the same

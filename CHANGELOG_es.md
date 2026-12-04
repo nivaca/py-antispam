@@ -1,8 +1,8 @@
 Cambios
 =======
 
-0.2.0 (aún sin publicar)
-------------------------
+0.2.0 (2026-12-04)
+------------------
 
 - Varias cuentas: `config.toml` puede añadir tablas `[accounts.NOMBRE]` a
   su cuenta principal, cada una un buzón de Microsoft 365 o IMAP, con las
