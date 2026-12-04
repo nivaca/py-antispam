@@ -1,8 +1,8 @@
 Cambios
 =======
 
-0.2.2 (aún sin publicar)
-------------------------
+0.2.2 (2026-12-04)
+------------------
 
 - Los tokens van solo adonde deben. El de Microsoft se manda solo a
   `graph.microsoft.com` (se rechaza un enlace de página siguiente que

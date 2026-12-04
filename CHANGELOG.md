@@ -1,8 +1,8 @@
 Changes
 =======
 
-0.2.2 (not yet released)
-------------------------
+0.2.2 (2026-12-04)
+------------------
 
 - Tokens go only where they belong. The Microsoft token is sent only to
   `graph.microsoft.com` (a link of the next page that points elsewhere is
