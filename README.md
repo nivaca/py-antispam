@@ -32,12 +32,15 @@ https://microsoft.com/devicelogin.
 
 Then:
 
-    python3 -m antispam senders --days 30      # who sends the most mail
+    python3 -m antispam senders                # who sends the most mail
     python3 -m antispam block casacultural.com
-    python3 -m antispam run --dry-run --days 30   # what would be moved
-    python3 -m antispam run --days 30             # move it
+    python3 -m antispam run --dry-run          # what would be moved
+    python3 -m antispam run                    # move it
     python3 -m antispam log                       # what was moved
     python3 -m antispam timer install --every 10  # every 10 minutes
+
+`run` and `senders` look at every message in the folders, whatever its
+age; `--days N` limits them to the last N days.
 
 The timer is a systemd user timer (no root needed). It runs while you are
 logged in. `timer remove` takes it away.
@@ -75,7 +78,7 @@ Settings
 
     tenant = "example.edu"          # the organization
     folders = ["inbox", "junkemail"]    # folders to look at
-    days = 7                            # days back on each run
+    # days = 30                         # only the last 30 days (default: all)
     # client_id = "..."                 # another app id to sign in with
 
 Sign-in and the organization

@@ -6,7 +6,7 @@ Items, following rules written in a plain text file. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in two stages.
+Junk Email. Here I explain how it was made, in three stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -78,13 +78,26 @@ state folder remembers that it was shown. A new sign-in, or any run that
 works, removes the mark, so the next expiry is told again. A notice that
 could not be shown leaves no mark, and is tried on the next run.
 
+3. Mail of any age
+------------------
+
+At first each run looked only at the mail of the last seven days, and
+`senders` at the last thirty. It was a cautious limit, but a wrong one for
+this use: older promotional messages, some from before the program
+existed, stayed in the folders, and a new rule did not reach them unless
+one remembered to give `--days`. So now `run` and `senders` look at every
+message in the folders, and `--days` (or `days` in `config.toml`) is only a
+way to limit a pass. To keep a full scan light, each request asks for a
+thousand messages, Graph's maximum, instead of a hundred; the answers stay
+small, since only the sender, the subject and the date are asked for.
+
 Testing
 -------
 
-There are 51 tests in six files, run in parallel by `tools/test.py`.
+There are 55 tests in six files, run in parallel by `tools/test.py`.
 They check the reading of the rules and when they match, the sweep of the
 folders against a fake mailbox (what moves, what stays, the log, the dry
-run), the Graph client with a fake connection (paging, the move request,
+run, the limit of age when one is given), the Graph client with a fake connection (paging, the move request,
 the waits, the renewal of the token, the error messages), the two ways of
 signing in against a fake Entra (the browser way with a real server on
 localhost), the desktop notice (shown once, then again after a new

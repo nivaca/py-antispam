@@ -37,6 +37,10 @@ Hay dos maneras de entrar. La primera abre el navegador con un código de autori
 
 Las peticiones se hacen con `urllib`. Se siguen las páginas de `@odata.nextLink`, se espera cuando Graph responde 429, 503 o 504 (respetando `Retry-After`) y, si el token de acceso caduca a mitad de camino, se renueva una vez y se repite la petición. Solo se piden los campos necesarios: remitente, asunto y fecha.
 
+### Mensajes de cualquier edad
+
+`run` y `senders` revisan todos los mensajes de las bandejas, sin importar su fecha; así una regla nueva alcanza también el correo viejo. `--days` (o `days` en `config.toml`) solo sirve para limitar una pasada. Para que revisar todo no cueste demasiado, cada petición pide mil mensajes, el máximo de Graph.
+
 ### Reglas
 
 Una línea con solo una dirección vale como `from:`, y una con solo un dominio, como `domain:`. Cada regla se comprueba al añadirla con `antispam block`, de modo que una expresión regular mal escrita nunca llega al archivo; si el archivo tiene una línea errónea, el mensaje dice su número. Se miran tanto el campo From como el Sender del mensaje.
@@ -47,7 +51,7 @@ El segundo factor de autenticación no le pide nada al programa: la contraseña 
 
 ## Validación
 
-Hay 51 pruebas en seis archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; el aviso de sesión caducada, que sale una sola vez; y la línea de comandos, incluido el temporizador.
+Hay 55 pruebas en seis archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; el aviso de sesión caducada, que sale una sola vez; y la línea de comandos, incluido el temporizador.
 
 ## Plataforma
 

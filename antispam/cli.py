@@ -16,10 +16,10 @@ DESCRIPTION = ("Move unwanted mail of a Microsoft 365 mailbox (Inbox and "
 EPILOG = """\
 first steps:
   antispam login --tenant example.edu   sign in (opens the browser)
-  antispam senders --days 30                 who writes the most
+  antispam senders                           who writes the most
   antispam block domain:casacultural.com  add a rule
-  antispam run --dry-run --days 30           what would be moved
-  antispam run --days 30                     move it
+  antispam run --dry-run                     what would be moved
+  antispam run                               move it
   antispam timer install                     run every 10 minutes
 """
 
@@ -42,7 +42,8 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("status", help="show the session, the folders and the rules")
 
     s = sub.add_parser("run", help="move matching mail to Deleted Items")
-    s.add_argument("--days", type=int, help="how many days back (default: 7)")
+    s.add_argument("--days", type=int,
+                   help="only mail of the last DAYS days (default: all of it)")
     s.add_argument("-n", "--dry-run", action="store_true",
                    help="only show what would be moved")
     s.add_argument("-q", "--quiet", action="store_true",
@@ -51,7 +52,8 @@ def parser() -> argparse.ArgumentParser:
                    help="show a desktop notification if the session expired")
 
     s = sub.add_parser("senders", help="list who sends the most mail")
-    s.add_argument("--days", type=int, default=30, help="how many days back (default: 30)")
+    s.add_argument("--days", type=int,
+                   help="only mail of the last DAYS days (default: all of it)")
     s.add_argument("--top", type=int, default=30, help="how many to show (default: 30)")
     s.add_argument("--folder", action="append",
                    help="folder to look at: inbox, junkemail... (default: both)")
@@ -127,7 +129,8 @@ def dispatch(args, s: config.Settings, graph) -> int:
             notify.clear(s.notified)
             if moved or not args.quiet:
                 verb = "would be moved" if args.dry_run else "moved to Deleted Items"
-                print(f"{moved} messages {verb} (last {days} days).")
+                span = f" (last {days} days)" if days else ""
+                print(f"{moved} messages {verb}{span}.")
         case "senders":
             current = rules.load(s.rules)
             count = sweep.top_senders(g(), args.folder or s.folders, args.days)

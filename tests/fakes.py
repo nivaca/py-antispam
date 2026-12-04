@@ -2,10 +2,14 @@
 # Copyright (C) 2026 Nicolas Vaughan
 """Un buzón falso que responde como Graph, para las pruebas."""
 
+from datetime import datetime, timezone
 
-def message(mid, address, subject="Hi", name="", when="2026-12-01T10:00:00Z"):
+
+def message(mid, address, subject="Hi", name="", when=None):
     """A Graph message with only the fields py-antispam asks for."""
     box = {"emailAddress": {"address": address, "name": name}}
+    # Por omisión, recibido ahora mismo
+    when = when or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"id": mid, "subject": subject, "from": box, "sender": box,
             "receivedDateTime": when}
 
@@ -16,10 +20,14 @@ class FakeGraph:
     def __init__(self, folders: dict[str, list[dict]]):
         self.folders = folders
         self.trash: list[dict] = []
+        self.since: list = []
 
-    def messages(self, folder, since):
-        # Una copia, para poder mover mientras se recorre
-        yield from list(self.folders.get(folder, []))
+    def messages(self, folder, since=None):
+        self.since.append(since)
+        # Una copia, para poder mover mientras se recorre; la fecha se respeta
+        stamp = since.strftime("%Y-%m-%dT%H:%M:%SZ") if since else ""
+        yield from [m for m in self.folders.get(folder, [])
+                    if m["receivedDateTime"] >= stamp]
 
     def move(self, mid, destination="deleteditems"):
         for msgs in self.folders.values():

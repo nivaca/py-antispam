@@ -15,6 +15,8 @@ BASE = "https://graph.microsoft.com/v1.0"
 # Campos que hacen falta para decidir; así las respuestas son pequeñas
 FIELDS = "id,subject,from,sender,receivedDateTime"
 RETRIES = 5
+# Messages per page
+PAGE = 1000
 
 
 class GraphError(Exception):
@@ -65,15 +67,19 @@ class Graph:
         return self.request("GET", f"/me/mailFolders/{name}"
                             "?$select=displayName,totalItemCount,unreadItemCount")
 
-    def messages(self, folder: str, since: datetime):
-        """The messages of FOLDER received since SINCE, newest first."""
-        stamp = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        query = urllib.parse.urlencode({
+    def messages(self, folder: str, since: datetime | None = None):
+        """The messages of FOLDER (only those received since SINCE, if given),
+        newest first."""
+        params = {
             "$select": FIELDS,
-            "$filter": f"receivedDateTime ge {stamp}",
             "$orderby": "receivedDateTime desc",
-            "$top": "100",
-        }, quote_via=urllib.parse.quote)
+            # 1000 es el máximo de Graph: menos peticiones al revisar todo
+            "$top": str(PAGE),
+        }
+        if since is not None:
+            stamp = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            params["$filter"] = f"receivedDateTime ge {stamp}"
+        query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
         url = f"/me/mailFolders/{folder}/messages?{query}"
         # Se siguen las páginas que indica @odata.nextLink
         while url:

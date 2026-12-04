@@ -47,6 +47,25 @@ class SweepTest(unittest.TestCase):
         self.assertFalse(self.log.exists())
         self.assertTrue(all(s.startswith("would move") for s in self.said))
 
+    def test_any_age_by_default(self):
+        self.graph.folders["inbox"].append(
+            message("9", "old@casacultural.com", when="2015-03-01T08:00:00Z"))
+        n = sweep.sweep(self.graph, self.rules, ("inbox", "junkemail"),
+                        say=self.said.append)
+        self.assertEqual(n, 3)
+        self.assertIn("9", {m["id"] for m in self.graph.trash})
+        self.assertEqual(set(self.graph.since), {None})
+
+    def test_days_limits_the_age(self):
+        self.graph.folders["inbox"].append(
+            message("9", "old@casacultural.com", when="2015-03-01T08:00:00Z"))
+        sweep.sweep(self.graph, self.rules, ("inbox",), 30, say=self.said.append)
+        self.assertNotIn("9", {m["id"] for m in self.graph.trash})
+
+    def test_since(self):
+        self.assertIsNone(sweep.since(None))
+        self.assertIsNone(sweep.since(0))
+
     def test_only_given_folders(self):
         n = sweep.sweep(self.graph, self.rules, ("junkemail",), 7, say=self.said.append)
         self.assertEqual(n, 1)

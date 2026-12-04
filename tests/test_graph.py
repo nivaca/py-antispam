@@ -59,6 +59,13 @@ class GraphTest(unittest.TestCase):
         self.assertEqual(self.requests[1].full_url, "https://graph.microsoft.com/v1.0/next")
         self.assertEqual(self.requests[0].get_header("Authorization"), "Bearer T1")
 
+    def test_no_date_filter_by_default(self):
+        self.answers = [{"value": [{"id": "1"}]}]
+        list(self.graph().messages("inbox"))
+        url = urllib.parse.unquote(self.requests[0].full_url)
+        self.assertNotIn("$filter", url)
+        self.assertIn("$top=1000", url)
+
     def test_move(self):
         self.answers = [{"id": "new"}]
         self.graph().move("A/B=")

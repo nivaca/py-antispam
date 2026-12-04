@@ -28,13 +28,15 @@ class Hit:
         return f"{when}  {self.folder:<9}  {address}  [{self.rule}]  {subject}"
 
 
-def since(days: int, now: datetime | None = None) -> datetime:
-    """The moment DAYS days ago."""
+def since(days: int | None, now: datetime | None = None) -> datetime | None:
+    """The moment DAYS days ago; None (no limit) if DAYS is None or 0."""
+    if not days:
+        return None
     return (now or datetime.now(timezone.utc)) - timedelta(days=days)
 
 
-def find(graph, rules: list[Rule], folders, days: int) -> list[Hit]:
-    """The messages of FOLDERS of the last DAYS days that match a rule."""
+def find(graph, rules: list[Rule], folders, days: int | None = None) -> list[Hit]:
+    """The messages of FOLDERS that match a rule (of the last DAYS days, if given)."""
     hits = []
     start = since(days)
     for folder in folders:
@@ -45,7 +47,7 @@ def find(graph, rules: list[Rule], folders, days: int) -> list[Hit]:
     return hits
 
 
-def sweep(graph, rules: list[Rule], folders, days: int,
+def sweep(graph, rules: list[Rule], folders, days: int | None = None,
           dry_run: bool = False, log: Path | None = None, say=print) -> int:
     """Move what matches to Deleted Items; how many were (or would be) moved."""
     if not rules:
@@ -69,8 +71,8 @@ def write_log(log: Path, hit: Hit) -> None:
         f.write(f"{stamp}  {hit.line()}\n")
 
 
-def top_senders(graph, folders, days: int) -> Counter:
-    """How many messages each sender address sent to FOLDERS in the last DAYS."""
+def top_senders(graph, folders, days: int | None = None) -> Counter:
+    """How many messages each sender address sent to FOLDERS (in the last DAYS, if given)."""
     count = Counter()
     start = since(days)
     for folder in folders:

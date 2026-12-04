@@ -38,7 +38,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("added domain:casacultural.com", out)
         code, out, _ = self.run_cli("run", "--dry-run")
-        self.assertIn("3 messages would be moved", out)
+        self.assertIn("3 messages would be moved.", out)
         self.assertEqual(self.graph.trash, [])
         code, out, _ = self.run_cli("run")
         self.assertEqual(len(self.graph.trash), 3)
@@ -73,6 +73,7 @@ class CliTest(unittest.TestCase):
     def test_config_file(self):
         path = Path(self.dir.name) / "config.toml"
         path.write_text('tenant = "example.edu"\nfolders = ["junkemail"]\ndays = 3\n')
+        self.assertIsNone(config.Settings().days)
         s = config.load(path)
         self.assertEqual((s.tenant, s.folders, s.days),
                          ("example.edu", ("junkemail",), 3))

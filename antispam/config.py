@@ -38,8 +38,8 @@ class Settings:
     tenant: str = DEFAULT_TENANT
     client_id: str = DEFAULT_CLIENT_ID
     folders: tuple[str, ...] = DEFAULT_FOLDERS
-    # Días hacia atrás que mira cada pasada
-    days: int = 7
+    # Días hacia atrás que mira cada pasada; None o 0: todos los mensajes
+    days: int | None = None
     rules: Path = field(default_factory=lambda: config_dir() / "rules.txt")
     token: Path = field(default_factory=lambda: state_dir() / "token.json")
     log: Path = field(default_factory=lambda: state_dir() / "moved.log")
@@ -63,7 +63,7 @@ def load(path: Path | None = None) -> Settings:
     if "folders" in data:
         s.folders = tuple(str(x) for x in data["folders"])
     if "days" in data:
-        s.days = int(data["days"])
+        s.days = int(data["days"]) or None
     if "rules" in data:
         s.rules = Path(data["rules"]).expanduser()
     return s
