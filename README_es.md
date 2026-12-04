@@ -67,13 +67,13 @@ Primeros pasos
 --------------
 
     antispam login --tenant example.edu    # entrar (abre el navegador)
-    antispam senders                           # quién escribe más
-    antispam block contains:casacultural    # correo para la papelera
+    antispam senders                       # quién escribe más
+    antispam block contains:casacultural   # correo para la papelera
     antispam allow domain:example.edu      # correo que nunca se toca
-    antispam run --dry-run                     # qué se haría
-    antispam run                               # hacerlo
-    antispam restore                           # deshacer la última pasada
-    antispam timer install                     # correr cada día a las 8:00
+    antispam run --dry-run                 # qué se haría
+    antispam run                           # hacerlo
+    antispam restore                       # deshacer la última pasada
+    antispam timer install                 # correr cada día a las 8:00
 
 `--tenant` es el dominio del correo de la organización (o su identificador
 de inquilino). Queda guardado con la sesión: solo hace falta al entrar.
@@ -295,7 +295,8 @@ número, y no se hace nada hasta corregirla.
 
 Algunos consejos:
 
-- Conviene ver primero la dirección real (`antispam senders`). La Casa Cultural, por ejemplo, escribe desde `CasaCultural@region.example.gov`:
+- Conviene ver primero la dirección real (`antispam senders`). La Casa
+  Cultural, por ejemplo, escribe desde `CasaCultural@region.example.gov`:
   la regla `contains:casacultural` la atrapa, mientras que
   `domain:region.example.gov` atraparía también todo lo demás que mande la
   gobernación.
@@ -319,7 +320,7 @@ Ajustes
 
 `~/.config/py-antispam/config.toml` es opcional:
 
-    tenant = "example.edu"          # la organización (Microsoft 365)
+    tenant = "example.edu"              # la organización (Microsoft 365)
     folders = ["inbox", "junkemail"]    # carpetas que se revisan
     # days = 30                         # solo los últimos 30 días (por omisión, todo)
     # client_id = "..."                 # otro identificador de aplicación

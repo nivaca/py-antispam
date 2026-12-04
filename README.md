@@ -65,13 +65,13 @@ First steps
 -----------
 
     antispam login --tenant example.edu    # sign in (opens the browser)
-    antispam senders                           # who sends the most mail
-    antispam block contains:casacultural    # mail to send to the trash
+    antispam senders                       # who sends the most mail
+    antispam block contains:casacultural   # mail to send to the trash
     antispam allow domain:example.edu      # mail never to touch
-    antispam run --dry-run                     # what would be done
-    antispam run                               # do it
-    antispam restore                           # undo the last run
-    antispam timer install                     # run every day at 8:00
+    antispam run --dry-run                 # what would be done
+    antispam run                           # do it
+    antispam restore                       # undo the last run
+    antispam timer install                 # run every day at 8:00
 
 `--tenant` is your organization's mail domain (or its tenant id). It is
 remembered with the session, so it is needed only at login. For an IMAP
@@ -312,7 +312,7 @@ Settings
 
 `~/.config/py-antispam/config.toml` is optional:
 
-    tenant = "example.edu"          # the organization (Microsoft 365)
+    tenant = "example.edu"              # the organization (Microsoft 365)
     folders = ["inbox", "junkemail"]    # folders to look at
     # days = 30                         # only the last 30 days (default: all)
     # client_id = "..."                 # another app id to sign in with

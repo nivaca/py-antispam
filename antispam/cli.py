@@ -22,14 +22,14 @@ DESCRIPTION = ("Move unwanted mail of a mailbox (Microsoft 365, or any IMAP "
 
 EPILOG = """\
 first steps:
-  antispam login --tenant example.edu   sign in (opens the browser)
-  antispam senders                           who writes the most
-  antispam block contains:casacultural    add a rule
+  antispam login --tenant example.edu    sign in (opens the browser)
+  antispam senders                       who writes the most
+  antispam block contains:casacultural   add a rule
   antispam allow domain:example.edu      never touch these
-  antispam run --dry-run                     what would be moved
-  antispam run                               move it
-  antispam restore                           undo the last run
-  antispam timer install                     run every day at 8:00
+  antispam run --dry-run                 what would be moved
+  antispam run                           move it
+  antispam restore                       undo the last run
+  antispam timer install                 run every day at 8:00
 """
 
 

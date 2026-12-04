@@ -5,9 +5,9 @@
 El archivo de reglas tiene una regla por línea. Cada regla tiene una
 acción (opcional) y una o más condiciones unidas con " & ":
 
-    contains:casacultural                  a la papelera (block)
-    allow:domain:example.edu              nunca se toca
-    keep:contains:jstor                       sale de Correo no deseado
+    contains:casacultural                            a la papelera (block)
+    allow:domain:example.edu                         nunca se toca
+    keep:contains:jstor                              sale de Correo no deseado
     domain:region.example.gov & subject:invitación   las dos condiciones
 
 Las condiciones son TIPO:VALOR:
@@ -15,10 +15,10 @@ Las condiciones son TIPO:VALOR:
     from:promo@casacultural.com   una dirección exacta
     domain:casacultural.com       un dominio y sus subdominios
     contains:casacultural         texto en la dirección o en el nombre
-    subject:descuento|oferta         expresión regular sobre el asunto
-    to:lista@example.edu         texto en los destinatarios (To, Cc)
+    subject:descuento|oferta      expresión regular sobre el asunto
+    to:lista@example.edu          texto en los destinatarios (To, Cc)
     header:List-Id=casacultural   expresión regular sobre una cabecera
-    header:List-Unsubscribe          que la cabecera exista
+    header:List-Unsubscribe       que la cabecera exista
 
 Una dirección sola vale como from:, y un dominio solo, como domain:. Las
 líneas vacías y las que empiezan con # no cuentan. Nada distingue
