@@ -6,16 +6,32 @@ Changes
 
 The first version.
 
+- Two kinds of mailbox: Microsoft 365, through Microsoft Graph, and any
+  IMAP server (Gmail, Fastmail, Proton Mail Bridge...), with the same
+  rules and commands.
 - Sign-in to Microsoft 365 with OAuth 2.0, in the browser (PKCE) or with
   a device code; two-factor authentication works as usual. Only a refresh
-  token is kept, readable only by its owner.
+  token is kept, readable only by its owner. The IMAP password comes from
+  a command (the desktop's keyring), never from the rules.
 - Rules in `~/.config/py-antispam/rules.txt`: `from:`, `domain:`,
-  `contains:` and `subject:`.
-- `run` marks the matching messages of the Inbox and Junk Email as read
-  and moves them to Deleted Items, whatever their age (`--days` limits
-  it); `--dry-run` only shows them. Every message moved goes to a log.
-- `senders`, `block`, `rules`, `log`, `status` and `logout`.
+  `contains:`, `subject:`, `to:` and `header:`, joined with `&`; `block`
+  (the default) sends mail to the trash, `allow:` protects it, and
+  `keep:` takes it out of the junk folder. `block`, `allow`, `keep` and
+  `unblock` change the file from the command line.
+- `run` marks the messages that a rule blocks as read and moves them to
+  the trash, whatever their age (`--days` limits it); `--dry-run` only
+  shows them.
+- A history of every action, with each message's id. `restore` undoes a
+  run, a rule's work, or what came from a sender, and later runs leave the
+  restored messages alone.
+- `unsubscribe` uses the one-click unsubscribe of the blocked senders
+  that offer it (RFC 8058), or opens or shows their link.
+- `senders` counts each sender's messages and unread ones (`--never-read`
+  keeps those never read), `stats` how often each rule acted, and
+  `summary` what was done in the last days.
 - `timer install` runs the program every few minutes with a systemd user
-  timer, and shows a desktop notification, once, when the session
-  expires.
+  timer, shows a desktop notification, once, when the session expires,
+  and a summary of the week every Monday.
+- A signed RPM for Fedora, a ZIP and a `.tar.gz`, with `SHA256SUMS` and a
+  signature of each; a man page.
 - Only Python's standard library; Python 3.14 or later.

@@ -1,17 +1,23 @@
 How py-antispam was made
 ========================
 
-py-antispam moves unwanted mail of a Microsoft 365 mailbox to Deleted
-Items, following rules written in a plain text file. Nicolas Vaughan made
+py-antispam moves unwanted mail to the trash, following rules written in
+a plain text file. It works on a Microsoft 365 mailbox, through Microsoft
+Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in four stages.
+Junk Email. Here I explain how it was made, in eight stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
 Software Foundation License, and uses only its standard library. No code
-was copied from other projects.
+was copied from other projects. It follows a few public standards, whose
+texts are free to read: OAuth 2.0 with PKCE (RFC 6749, RFC 7636), IMAP
+and its MOVE, UIDPLUS and SPECIAL-USE extensions (RFC 9051, RFC 6851,
+RFC 4315, RFC 6154), and the unsubscribe headers of mailing lists (RFC
+2369, RFC 8058). The scripts that build, sign and release it come from my
+other projects, py-sync and py-abbr.
 
 Nicolas Vaughan is Associate Professor of Literature at the School of Arts
 and Humanities of the Universidad de los Andes, Bogotá, Colombia.
@@ -101,15 +107,119 @@ before it is moved, with one more request to Graph. The listing asks also
 for the read mark, so messages already read are moved without it. A dry
 run does neither.
 
+5. Exceptions and undo
+----------------------
+
+Using the first version showed the next problems. A wide rule, on
+the subject for instance, catches messages of colleagues, and the only
+remedy was to give up the rule. And a message moved by mistake had to be
+looked for by hand in Deleted Items. So the rules got an action: `allow:`
+protects what it matches, `keep:` takes it out of Junk Email, where
+wanted mail also ends up at times, and the default, blocking, needs no word. When several rules match one
+message, `allow` wins, then `keep`, then `block`, whatever their order in
+the file; the order of a text file is too easy to break by hand.
+Conditions can now be joined with ` & `, and two kinds were added: `to:`,
+for mail sent to a list rather than to me, and `header:`, for a header
+such as `List-Id`. Headers are asked of the server only when a rule needs
+them, since they weigh more than everything else together. `unblock`
+takes a rule out of the file, comparing rules and not text, and leaves
+comments alone.
+
+For undo, the text log became a history in JSON lines, with an entry for
+every action and the id of each message. Graph changes a message's id
+when it moves it, unless it is asked for immutable ids (the header
+`Prefer: IdType="ImmutableId"`), and so it is now, in every request. The
+Message-ID of each message is kept too, as a second way to find it.
+`restore` brings back the last run, or what a rule or a sender caused,
+and adds the messages to a list of spared ones: without it, the next run
+of the timer would trash them again. The old text log is converted once.
+
+A small bug came out with the tests: two runs in the same second shared
+their name in the history, and `restore` took both for one. A run's name
+now carries the microseconds.
+
+6. Unsubscribing, and some numbers
+----------------------------------
+
+Most promotional mail carries a `List-Unsubscribe` header, and many
+senders also offer the one-click unsubscribe of RFC 8058: a POST to a
+link, with nothing to open. `unsubscribe` looks for the newest message of
+each blocked sender (in the trash too, where they now are), reads its
+headers and uses that when it can; otherwise it opens the link in the
+browser, or prints it, or prints the address to write to. Sending mail
+would need another permission, `Mail.Send`, which I did not want to ask
+for. Only HTTPS links are used for the POST, as the RFC says, and a sender
+is not asked twice. The sender that started it all, as it happened,
+offers no unsubscribe header.
+
+Three commands help to write and prune the rules. `senders` now counts
+the unread messages of each sender, and `--never-read` keeps those I
+never read. `stats` says how often each rule acted, and when it last did,
+so that old rules can go. `summary` tells what was done in the last days,
+and a second timer shows it every Monday on the desktop, only when there
+is something to say.
+
+7. Other mailboxes: IMAP
+------------------------
+
+Nothing in the rules is particular to Microsoft, so the program got a
+second kind of mailbox, IMAP, for Gmail, Fastmail, Proton Mail (through
+its Bridge) or a university's own server. The IMAP class gives the rest
+of the program the same face as the Graph client: the same methods, the
+messages in the shape of Graph's, and the same folder names (`inbox`,
+`junkemail`, `deleteditems`). Junk and trash are found by the roles the
+server gives them (RFC 6154), or else by their usual names, or by
+`config.toml`. A message's id is its folder's UIDVALIDITY, its UID and
+the folder; when the server renumbers a folder, the message is found again
+by its Message-ID. Messages are moved with MOVE where the server has it,
+and otherwise copied and deleted; the new UID, when the server gives it
+(COPYUID), goes to the history. Only headers are read, with `BODY.PEEK`,
+so nothing is marked as read by looking at it.
+
+Python 3.15's `imaplib` quotes mailbox names by itself, unless they are
+already quoted; the program quotes them, and the two agree. It also keeps
+the response codes of the untagged answers, where MOVE puts its COPYUID,
+but not those of the tagged ones, where COPY puts it: so after a COPY the
+new UID is not known, and `restore` looks for the message by its
+Message-ID. The password is never written in the rules: it comes from a
+command, usually the desktop's keyring.
+
+8. A package and signed releases
+--------------------------------
+
+Last came the packaging, as in my other projects: an RPM for Fedora
+(`tools/build_rpm.py`), a ZIP and a `.tar.gz`, all signed with the
+project's key and checked, before anything is published, with only the
+public key that goes with them; `SHA256SUMS` and its signature; and a
+signed tag. `tools/release.py` does it all in order, telling each step as
+it runs, and publishes only on GitHub, since there is no Copr project
+yet. The RPM's `%check` runs the tests in parallel, as `tools/test.py`
+does. The manual page went into the package, and the README became a full
+reference, in English and Spanish.
+
 Testing
 -------
 
-There are 57 tests in six files, run in parallel by `tools/test.py`.
-They check the reading of the rules and when they match, the sweep of the
-folders against a fake mailbox (what moves, what stays, the read mark, the log, the dry
-run, the limit of age when one is given), the Graph client with a fake connection (paging, the move request,
-the waits, the renewal of the token, the error messages), the two ways of
-signing in against a fake Entra (the browser way with a real server on
-localhost), the desktop notice (shown once, then again after a new
-sign-in), and the command line. The program has 17 Python files and
-about 1,700 lines.
+There are 113 tests in nine files, run in parallel by `tools/test.py`,
+each file in a process of its own. They check the reading of the rules,
+their actions, the `&` and every kind of condition, and what each rule
+decides; a pass against a fake mailbox (what is trashed, rescued or left
+alone, the read mark, the history, the dry run, the limit of age); undo
+(by run, rule, sender or everything, by id or by Message-ID, the spared
+messages); the counts of senders, the statistics and the summary; the
+conversion of the old log; the Graph client with a fake connection
+(paging, headers, immutable ids, the search by Message-ID, the waits, the
+renewal of the token, the error messages); the IMAP class with a fake
+connection that answers as `imaplib` does (special-use and guessed
+folders, the shape of the messages, MOVE and COPY, COPYUID, a renumbered
+folder, a whole pass and its undo); the unsubscribe headers and the
+one-click request; the two ways of signing in against a fake Entra (the
+browser way with a real server on localhost); the desktop notices; the
+command line and the timers; and that versions, changelogs and the
+package agree.
+
+Besides the tests, every change that reads the mailbox was tried on my
+own Microsoft 365 mailbox with `--dry-run` before it was allowed to move
+anything. The IMAP class has been tried only against the fake connection
+so far. The program has 29 files of Python and about 4,300 lines, tests
+and tools included.

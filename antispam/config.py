@@ -48,7 +48,7 @@ class Settings:
     days: int | None = None
     rules: Path = field(default_factory=lambda: config_dir() / "rules.txt")
     token: Path = field(default_factory=lambda: state_dir() / "token.json")
-    # El registro de texto de la versión 0.1.0 (se convierte al historial)
+    # El registro de texto de las primeras pruebas (se convierte al historial)
     log: Path = field(default_factory=lambda: state_dir() / "moved.log")
     history: Path = field(default_factory=lambda: state_dir() / "history.jsonl")
     # Mensajes devueltos de la papelera, que no se vuelven a mover

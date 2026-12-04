@@ -21,7 +21,7 @@ TRASH = "trash"
 RESCUE = "rescue"
 RESTORE = "restore"
 UNSUBSCRIBE = "unsubscribe"
-# Una línea del registro de texto de la versión 0.1.0
+# Una línea del registro de texto de las primeras pruebas
 LEGACY = re.compile(r"(\S+ \S+)  (\S+ \S+)  (\S+)\s+(\S+)  \[(.*?)\]  (.*)")
 
 

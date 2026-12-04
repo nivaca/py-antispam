@@ -217,6 +217,12 @@ class ImapTest(unittest.TestCase):
             imap.password_from({"password_command": "false"})
         self.assertEqual(imap.password_from({"password": "x"}), "x")
 
+    def test_settings(self):
+        box = Imap.from_settings({"host": "h", "user": "u", "password": "p",
+                                  "cafile": "~/bridge.pem", "port": 1143})
+        self.assertEqual(box.cafile, str(Path.home() / "bridge.pem"))
+        self.assertEqual(box.port, 1143)
+
     def test_settings_need_host(self):
         with self.assertRaisesRegex(ImapError, "host and user"):
             Imap.from_settings({"user": "me"})

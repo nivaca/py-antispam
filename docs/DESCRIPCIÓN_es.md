@@ -2,61 +2,65 @@
 
 ## Análisis
 
-py-antispam manda a la papelera (Elementos eliminados) el correo no deseado de un buzón de Microsoft 365, según reglas que escribe su dueño. Revisa la Bandeja de entrada y la de Correo no deseado.
+py-antispam lleva a la papelera el correo no deseado, según reglas que escribe su dueño. Trabaja sobre un buzón de Microsoft 365 o sobre cualquier buzón IMAP, y revisa la bandeja de entrada y la carpeta de correo no deseado.
 
-Nació de un problema concreto: un buzón universitario recibía cada semana correo promocional de remitentes bloqueados una y otra vez en Outlook. La lista de bloqueados de Microsoft 365 solo lleva los mensajes a Correo no deseado, nunca los elimina, y las reglas de la bandeja no se aplican a lo que el filtro de spam ya apartó. Los mensajes seguían llegando, a una bandeja o a la otra.
+Nació de un problema concreto: un buzón universitario recibía cada semana correo promocional de remitentes bloqueados una y otra vez en Outlook. La lista de bloqueados de Microsoft 365 solo lleva los mensajes a Correo no deseado, nunca los elimina, y las reglas de la bandeja no se aplican a lo que el filtro de spam ya apartó. Los mensajes seguían llegando, a una carpeta o a la otra.
 
-Los requisitos fueron pocos: actuar sobre las dos bandejas, sin pedir ni guardar la contraseña; reglas fáciles de escribir a mano; poder ver antes qué se movería y después qué se movió; y correr solo, cada tantos minutos.
+Los primeros requisitos fueron pocos: actuar sobre las dos carpetas, sin pedir ni guardar la contraseña; reglas fáciles de escribir a mano; poder ver antes qué se movería y después qué se movió; correr solo, cada tantos minutos; marcar como leído lo que va a la papelera, y revisar el correo de cualquier fecha. El uso trajo otros: excepciones a una regla amplia, rescatar lo que el filtro aparta por error, deshacer lo hecho, darse de baja de los remitentes, saber qué reglas sirven y llevar lo mismo a buzones que no son de Microsoft.
 
 ## Diseño
 
-El programa es un paquete de Python, `antispam`, con ocho módulos:
+El programa es un paquete de Python, `antispam`, con doce módulos:
 
 - `config`: las rutas (según XDG) y los ajustes opcionales de `config.toml`.
-- `auth`: el inicio de sesión OAuth 2.0 y la caché del token.
-- `graph`: un cliente mínimo de Microsoft Graph (listar mensajes, moverlos).
-- `rules`: la lectura de las reglas y la decisión de si un mensaje coincide.
-- `sweep`: una pasada por las bandejas, el registro y el recuento de remitentes.
-- `timer`: el temporizador de systemd del usuario.
-- `notify`: el aviso en el escritorio cuando la sesión caduca.
+- `auth`: el inicio de sesión OAuth 2.0 en Microsoft y la caché del token.
+- `graph`: un cliente mínimo de Microsoft Graph.
+- `imap`: un buzón IMAP con la misma cara que el cliente de Graph.
+- `errors`: el error común de los dos buzones.
+- `rules`: la lectura de las reglas y la decisión sobre cada mensaje.
+- `sweep`: una pasada por las carpetas, deshacer, los recuentos y el resumen.
+- `history`: el historial de acciones y la lista de mensajes perdonados.
+- `unsubscribe`: la baja de los remitentes bloqueados.
+- `notify`: los avisos en el escritorio.
+- `timer`: los temporizadores de systemd del usuario.
 - `cli`: la línea de comandos.
 
-Se eligió Graph y no IMAP: IMAP en Microsoft 365 también exige OAuth y muchas organizaciones lo desactivan, mientras que Graph es lo que usa el mismo Outlook en la web. Las reglas viven en un archivo de texto, `rules.txt`, una por línea, de cuatro tipos: dirección exacta, dominio con sus subdominios, texto contenido en la dirección o el nombre del remitente, y expresión regular sobre el asunto.
+La decisión principal fue separar el buzón de todo lo demás. Los dos buzones tienen los mismos métodos (listar, leer cabeceras, marcar como leído, mover, buscar por Message-ID) y los mensajes salen siempre con la forma de los de Graph; las carpetas se llaman igual en ambos (`inbox`, `junkemail`, `deleteditems`). Así las reglas, la pasada, el historial y la baja no saben con qué servidor hablan.
 
-Los mensajes se marcan como leídos y van a Elementos eliminados, y no más allá: así un error se deshace desde Outlook, y la papelera no aparece con mensajes nuevos. Cada mensaje movido queda en `moved.log` con la regla que lo atrapó.
+Cada regla tiene una acción y una o más condiciones unidas con `&`. Las acciones son `block` (a la papelera), `allow` (nunca se toca) y `keep` (sale del correo no deseado); si varias coinciden, gana `allow`, luego `keep` y luego `block`, sin importar el orden del archivo. Las condiciones miran la dirección, el dominio, el nombre, el asunto, los destinatarios o una cabecera.
+
+Los mensajes van a la papelera y no más allá. Cada acción queda en un historial de líneas JSON con el identificador del mensaje y su Message-ID, y desde allí se deshace.
 
 ## Implementación
 
-Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 17 archivos de Python y unas 1700 líneas.
+Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 29 archivos de Python y unas 4300 líneas, con pruebas y herramientas.
 
 ### Inicio de sesión
 
-Hay dos maneras de entrar. La primera abre el navegador con un código de autorización y PKCE; un pequeño servidor en localhost, en un puerto libre, recibe la respuesta y comprueba el parámetro `state`. La segunda da un código de dispositivo que se escribe en microsoft.com/devicelogin, para cuando la primera falla. Por omisión el programa entra como «Microsoft Graph Command Line Tools», la aplicación pública de Microsoft para guiones, y pide solo `Mail.ReadWrite` y `offline_access`. Se puede dar otro identificador de aplicación si la organización no permite ese consentimiento. El token de actualización se guarda en un archivo con permisos 0600, creado así desde el principio.
+Hay dos maneras de entrar a Microsoft 365: el navegador, con un código de autorización y PKCE y un pequeño servidor en localhost que recibe la respuesta, y un código de dispositivo. El programa entra como «Microsoft Graph Command Line Tools» y pide solo `Mail.ReadWrite` y `offline_access`. El token de actualización se guarda con permisos 0600; si caduca, el temporizador avisa una sola vez en el escritorio. En IMAP la contraseña sale de un comando, por lo general el llavero del escritorio.
 
-### Llamadas a Graph
+### Graph
 
-Las peticiones se hacen con `urllib`. Se siguen las páginas de `@odata.nextLink`, se espera cuando Graph responde 429, 503 o 504 (respetando `Retry-After`) y, si el token de acceso caduca a mitad de camino, se renueva una vez y se repite la petición. Solo se piden los campos necesarios: remitente, asunto y fecha.
+Las peticiones siguen las páginas de `@odata.nextLink`, esperan cuando Graph responde 429, 503 o 504, y renuevan el token una vez si caduca a mitad de camino. Todas piden identificadores inmutables (`Prefer: IdType="ImmutableId"`), que no cambian al mover el mensaje: sin ellos no habría cómo devolverlo. Las cabeceras se piden solo si una regla las usa.
 
-### Mensajes de cualquier edad
+### IMAP
 
-`run` y `senders` revisan todos los mensajes de las bandejas, sin importar su fecha; así una regla nueva alcanza también el correo viejo. `--days` (o `days` en `config.toml`) solo sirve para limitar una pasada. Para que revisar todo no cueste demasiado, cada petición pide mil mensajes, el máximo de Graph.
+La papelera y el correo no deseado se buscan por su uso especial (RFC 6154) o por sus nombres de costumbre. El identificador de un mensaje es la UIDVALIDITY de su carpeta, su UID y la carpeta. Se mueve con MOVE si el servidor lo tiene, o se copia y se borra; el UID nuevo sale de COPYUID cuando el servidor lo da, y si no, el mensaje se busca después por su Message-ID. Solo se leen las cabeceras, con `BODY.PEEK`, para no marcar nada como leído.
 
-### Reglas
+### Deshacer y la baja
 
-Una línea con solo una dirección vale como `from:`, y una con solo un dominio, como `domain:`. Cada regla se comprueba al añadirla con `antispam block`, de modo que una expresión regular mal escrita nunca llega al archivo; si el archivo tiene una línea errónea, el mensaje dice su número. Se miran tanto el campo From como el Sender del mensaje.
-
-### Segundo factor y caducidad de la sesión
-
-El segundo factor de autenticación no le pide nada al programa: la contraseña y el segundo factor se escriben en la página de Microsoft, y el programa solo recibe el token. La sesión se renueva sola en cada pasada, pero puede caducar (una organización puede exigir entrar de nuevo cada tantos días, o tras un cambio de contraseña). Entonces `run --notify`, que es lo que corre el temporizador, muestra un aviso en el escritorio con `notify-send` o, si falta, directamente por D-Bus. Una marca en la carpeta de estado evita repetirlo cada diez minutos; se borra al entrar de nuevo o cuando una pasada funciona. Si el aviso no pudo mostrarse, no queda marca y se intenta otra vez.
+`restore` devuelve los mensajes a su carpeta y los anota como perdonados, para que la pasada siguiente no los vuelva a mover. `unsubscribe` lee `List-Unsubscribe` en el mensaje más reciente de cada remitente bloqueado y, si hay `List-Unsubscribe-Post`, hace la petición de un clic (RFC 8058), solo por HTTPS.
 
 ## Validación
 
-Hay 57 pruebas en seis archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de reglas y sus coincidencias; una pasada contra un buzón falso (lo que se mueve, lo que se queda, el registro, la simulación); el cliente de Graph con una conexión falsa (páginas, esperas, renovación del token, mensajes de error); las dos maneras de entrar contra un Entra falso, la del navegador con un servidor real en localhost; el aviso de sesión caducada, que sale una sola vez; y la línea de comandos, incluido el temporizador.
+Hay 113 pruebas en nueve archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; y que coincidan las versiones, los registros de cambios y el paquete.
+
+Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP solo se ha probado, por ahora, contra la conexión falsa.
 
 ## Plataforma
 
-Corre en Linux con Python 3.14 o posterior. El temporizador usa systemd del usuario, sin permisos de administrador. El resto funcionaría en cualquier sistema con Python. Necesita internet para hablar con Microsoft, y una cuenta de Microsoft 365 cuya organización permita el consentimiento para leer y mover el propio correo.
+Corre en Linux con Python 3.14 o posterior. Los temporizadores usan systemd del usuario, sin permisos de administrador, y los avisos usan `notify-send` o, si falta, D-Bus. Lo demás funcionaría en cualquier sistema con Python. Necesita internet para hablar con el servidor de correo, y, para Microsoft 365, una cuenta cuya organización permita el consentimiento para leer y mover el propio correo. Se publica como RPM para Fedora, ZIP y `.tar.gz`, todos firmados.
 
 ## Ambiente
 
-Fue desarrollado en Fedora Linux por Nicolas Vaughan (nicolasvaughan@proton.me), en diciembre de 2026. Se corre desde la carpeta del código con `python3 -m antispam`, o se instala con `pip install --user .` y se usa el comando `antispam`. Los ajustes están en `~/.config/py-antispam/` (`config.toml` y `rules.txt`); el token y el registro, en `~/.local/state/py-antispam/`. Se publica bajo la licencia GPL, versión 3 o posterior.
+Fue desarrollado en Fedora Linux por Nicolas Vaughan (nicolasvaughan@proton.me), en diciembre de 2026. El código estará en https://github.com/nivaca/py-antispam, y las versiones en su página de versiones, con un RPM, un ZIP, un `.tar.gz`, `SHA256SUMS` y la firma de cada archivo. Se instala con el RPM (`sudo dnf install`), o se corre desde la carpeta del código con `python3 -m antispam`. Los ajustes y las reglas están en `~/.config/py-antispam/` (`config.toml` y `rules.txt`); el token, el historial y la lista de mensajes perdonados, en `~/.local/state/py-antispam/`. `tools/build_rpm.py` construye el RPM y `tools/release.py` hace y publica cada versión. Se publica bajo la licencia GPL, versión 3 o posterior.

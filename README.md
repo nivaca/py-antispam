@@ -1,18 +1,27 @@
 py-antispam
 ===========
 
-py-antispam moves unwanted mail of a Microsoft 365 (Outlook) mailbox to
-Deleted Items, following rules of your own. It looks at the Inbox and at
-Junk Email, so it also catches what the server's spam filter already put
-aside. Each message is marked as read before it is moved, and each one is
-written in a log with the rule that caught it. A systemd timer can run it
-every few minutes.
+py-antispam moves unwanted mail to the trash, following rules of your
+own. It works on a Microsoft 365 (Outlook) mailbox, through Microsoft
+Graph, or on any IMAP mailbox (Gmail, Fastmail, Proton Mail Bridge, a
+university's own server...). It looks at the Inbox and at the junk folder,
+so it also catches what the server's spam filter already put aside.
+
+- Each message is marked as read before it goes to the trash, and every
+  action is logged with the rule that caused it; any of it can be undone.
+- Rules can also protect mail (`allow:`) or take it out of the junk folder
+  (`keep:`), and conditions can be combined.
+- It can unsubscribe from the blocked senders that offer one-click
+  unsubscribe, show which senders you never read and how often each rule
+  acts, and send a weekly summary to the desktop.
+- A systemd timer runs it every few minutes.
 
 Requirements: Linux and Python 3.14 or later. It uses nothing but
 Python's standard library. Español: [README_es.md](README_es.md).
 
 The changes of each version are in [CHANGELOG.md](CHANGELOG.md). The
-manual page is `docs/antispam.1` (`man docs/antispam.1`).
+manual page is `docs/antispam.1` (`man docs/antispam.1`, or `man antispam`
+once the RPM is installed).
 
 
 Why not the Outlook block list?
@@ -21,25 +30,33 @@ Why not the Outlook block list?
 In Microsoft 365, "Blocked senders" only sends a message to Junk Email,
 never to Deleted Items, and inbox rules do not run on mail the spam filter
 has already sent to Junk. A sender you block keeps arriving, in one folder
-or the other. py-antispam works on the mailbox from outside, through
-Microsoft Graph (the same interface Outlook on the web uses), so neither
+or the other. py-antispam works on the mailbox from outside, so neither
 limit applies.
 
 
 Installing
 ----------
 
-There is nothing to build. Get the source and run it from its folder:
+Each release on GitHub (https://github.com/nivaca/py-antispam/releases)
+has an RPM for Fedora, a ZIP and a `.tar.gz` of the source, `SHA256SUMS`,
+a signature (`.asc`) of each, and the public key that made them,
+`RPM-GPG-KEY-py-antispam`. To check a download and install the RPM:
+
+    gpg --import RPM-GPG-KEY-py-antispam
+    gpg --verify SHA256SUMS.asc SHA256SUMS
+    sha256sum -c --ignore-missing SHA256SUMS
+    sudo rpm --import RPM-GPG-KEY-py-antispam
+    sudo dnf install ./py-antispam-0.1.0-1.fc45.noarch.rpm
+    antispam --help
+
+Without the RPM there is nothing to build: unpack the source (or clone
+it) and run it from its folder,
 
     git clone git@github.com:nivaca/py-antispam.git
     cd py-antispam
     python3 -m antispam --help
 
-or install the `antispam` command for your user:
-
-    pip install --user .
-    antispam --help
-
+or install the `antispam` command for your user with `pip install --user .`.
 The examples below use `antispam`; from the source folder, write
 `python3 -m antispam` instead.
 
@@ -47,15 +64,18 @@ The examples below use `antispam`; from the source folder, write
 First steps
 -----------
 
-    antispam login --tenant example.edu   # sign in (opens the browser)
-    antispam senders                          # who sends the most mail
-    antispam block contains:casacultural   # add a rule
-    antispam run --dry-run                    # what would be moved
-    antispam run                              # move it
-    antispam timer install                    # run every 10 minutes
+    antispam login --tenant example.edu    # sign in (opens the browser)
+    antispam senders                           # who sends the most mail
+    antispam block contains:casacultural    # mail to send to the trash
+    antispam allow domain:example.edu      # mail never to touch
+    antispam run --dry-run                     # what would be done
+    antispam run                               # do it
+    antispam restore                           # undo the last run
+    antispam timer install                     # run every 10 minutes
 
 `--tenant` is your organization's mail domain (or its tenant id). It is
-remembered with the session, so it is needed only at login.
+remembered with the session, so it is needed only at login. For an IMAP
+mailbox, see "IMAP mailboxes" below.
 
 
 Commands
@@ -77,49 +97,72 @@ when the browser cannot come back to this computer.
 application id (see "Sign-in and the organization" below). When the
 sign-in is done, it prints the number of messages in the Inbox.
 
+With an IMAP mailbox, `login` only connects, and shows which folders it
+found for the inbox, the junk mail and the trash.
+
 ### logout
 
 Forgets the session: deletes the token file. Nothing changes in the
-mailbox or in your Microsoft account.
+mailbox or in your Microsoft account. (With IMAP there is nothing to
+forget.)
 
 ### status
 
 Shows the folders that are looked at, with their numbers of messages and
-unread messages, and how many rules there are. It is also a quick way to
-check that the session still works.
+unread messages, and how many rules there are of each kind. It is also a
+quick way to check that the session still works.
 
 ### run
 
     antispam run [--dry-run] [--days N] [--quiet] [--notify]
 
-Looks at every message in the folders (Inbox and Junk Email by default),
-whatever its age, and moves those that match a rule to Deleted Items,
-marking them as read first. Each one is printed and written in the log.
+Looks at every message in the folders (the Inbox and the junk folder by
+default), whatever its age, and does what the rules say: a message that a
+blocking rule matches is marked as read and moved to the trash; one that
+a `keep:` rule matches in the junk folder is moved to the Inbox; one that
+an `allow:` rule matches, or that was restored before, is left alone.
+Each one is printed and written in the history.
 
-- `-n`, `--dry-run`: only shows what would be moved; nothing is marked or
+- `-n`, `--dry-run`: only shows what would be done; nothing is marked or
   moved, and nothing is logged.
 - `--days N`: only mail received in the last N days.
-- `-q`, `--quiet`: prints nothing when nothing is moved.
+- `-q`, `--quiet`: prints nothing when nothing is done.
 - `--notify`: if the session has expired, shows a desktop notification
   (once, until the next successful login or run). The timer uses it.
 
 ### senders
 
-    antispam senders [--days N] [--top N] [--folder FOLDER]
+    antispam senders [--days N] [--top N] [--folder FOLDER] [--never-read]
 
-Counts the messages of each sender address and prints the ones that send
-the most (30 by default), to help write rules. Senders already caught by
-a rule are marked with it. `--folder` (which may be repeated) chooses the
-folders: `inbox`, `junkemail`, or any other name Graph knows.
+Counts the messages of each sender address, and how many are unread, and
+prints the senders that send the most (30 by default), to help write
+rules. Senders already matched by a rule are marked with it.
+`--never-read` keeps only the senders none of whose messages were ever
+read: good candidates for a rule. `--folder` (which may be repeated)
+chooses the folders: `inbox`, `junkemail`, `deleteditems`, or any other
+name the mailbox knows.
 
-### block
+### block, allow, keep
 
     antispam block RULE [RULE ...]
+    antispam allow RULE [RULE ...]
+    antispam keep RULE [RULE ...]
 
-Adds rules to the rules file. Each rule is checked first (a bad regular
-expression is refused, and nothing is written); repeated rules are
-skipped. The file is created, with a short explanation in comments, the
-first time.
+Add rules to the rules file: `block` for mail to send to the trash,
+`allow` for mail never to touch, `keep` for mail to take out of the junk
+folder. Each rule is checked first (a bad regular expression is refused,
+and nothing is written); repeated rules are skipped. The file is created,
+with a short explanation in comments, the first time. A rule with spaces
+(`a.com & subject:x`) goes in quotes.
+
+### unblock
+
+    antispam unblock RULE [RULE ...]
+
+Removes rules from the file, keeping its comments and the other rules.
+Rules are compared as rules, not as text, so `antispam unblock b.com`
+removes `domain:b.com`; to remove an `allow:` or `keep:` rule, give it
+with its prefix, as `antispam rules` shows it.
 
 ### rules
 
@@ -129,43 +172,117 @@ Prints where the rules file is and the rules in it.
 
     antispam log [-n N]
 
-Prints the last N lines (20 by default) of the log of moved messages.
+Prints the last N actions (20 by default): when, which action (`trash`,
+`rescue`, `restore`, `unsubscribe`), from which folder to which, the
+sender, the rule and the subject.
+
+### restore
+
+    antispam restore [--rule RULE] [--from TEXT] [--days N] [--all] [--dry-run]
+
+Moves trashed messages back to the folder they came from. Without
+options, those of the last run that trashed something; `--rule` takes
+those of one rule, `--from` those whose sender contains a text, `--days`
+those trashed in the last N days, and `--all` everything ever trashed
+(the options can be combined). A restored message is remembered, and
+later runs leave it alone even if a rule still matches it. Messages
+already emptied from the trash cannot come back, and are reported as not
+found.
+
+### unsubscribe
+
+    antispam unsubscribe [SENDER ...] [--dry-run] [--open] [--again] [--days N]
+
+Unsubscribes from the senders that a blocking rule matches (in the Inbox,
+the junk folder or the trash), using the `List-Unsubscribe` header of
+each sender's newest message. When the sender offers one-click
+unsubscribe (RFC 8058), the program sends that request itself. When it
+only offers a link, `--open` opens it in the browser, and otherwise the
+link (or the address to write to) is printed. Without SENDER, every
+blocked sender; with SENDER, only those whose address contains it.
+`--dry-run` only shows how each one could be unsubscribed. Senders
+already unsubscribed are skipped, unless `--again`.
+
+Unsubscribing tells the sender that the address is read. Reputable
+senders (newsletters, institutions) stop sending; for real spam, a block
+rule is the better answer.
+
+### stats
+
+    antispam stats [--days N]
+
+Shows, for each rule, how many messages it acted on and when it last did,
+the busiest first. Rules that never acted are marked "never": perhaps they
+are no longer needed. Rules that acted but are no longer in the file are
+listed apart.
+
+### summary
+
+    antispam summary [--days N] [--notify]
+
+Says what was done in the last N days (7 by default): how many messages
+were trashed, rescued, restored and unsubscribed, and the rules that
+trashed the most. With `--notify` it also shows it as a desktop
+notification, if anything was done. The weekly timer uses it.
 
 ### timer
 
-    antispam timer install [--every MINUTES]
+    antispam timer install [--every MINUTES] [--no-summary]
     antispam timer remove
 
-`install` writes a systemd user timer (`py-antispam.timer` and
-`py-antispam.service` in `~/.config/systemd/user/`) that runs
-`antispam run --quiet --notify` every 10 minutes, or every MINUTES, and
-starts it. No root is needed; it runs while you are logged in. The
-service runs the copy of the program it was installed from: after moving
-the folder, install it again. `remove` stops the timer and deletes both
+`install` writes systemd user timers in `~/.config/systemd/user/` and
+starts them: `py-antispam.timer` runs `antispam run --quiet --notify`
+every 10 minutes, or every MINUTES; `py-antispam-summary.timer` runs
+`antispam summary --notify` every Monday at 9:00 (or at the next start of
+the computer, if it was off). `--no-summary` leaves the summary out. No
+root is needed; the timers run while you are logged in. The service runs
+the copy of the program it was installed from: after moving the source
+folder, install it again. `remove` stops the timers and deletes their
 files.
 
-Its output goes to the system log:
+Their output goes to the system log:
 
-    systemctl --user list-timers py-antispam.timer
+    systemctl --user list-timers 'py-antispam*'
     journalctl --user -u py-antispam.service
 
 
 Rules
 -----
 
-The rules live in `~/.config/py-antispam/rules.txt`, one per line, as
-`KIND:VALUE`. A message is moved if any rule matches it.
+The rules live in `~/.config/py-antispam/rules.txt`, one per line:
 
-| Rule | Matches |
-|------|---------|
+    [ACTION:]KIND:VALUE [& KIND:VALUE ...]
+
+The action is `block` (the default, never written), `allow` or `keep`.
+The conditions are:
+
+| Condition | Matches |
+|-----------|---------|
 | `from:promo@example.com` | that exact sender address |
 | `domain:example.com` | that domain and all its subdomains (`news.example.com`), but not `notexample.com` |
 | `contains:example` | that text anywhere in the sender's address or in the sender's name |
 | `subject:REGEX` | a regular expression (Python's syntax) found anywhere in the subject |
+| `to:text` | that text in the address or name of a recipient (To or Cc) |
+| `header:Name=REGEX` | a regular expression found in a header, e.g. `header:List-Id=casacultural` |
+| `header:Name` | that the header is there at all, e.g. `header:List-Unsubscribe` |
 
 A bare address counts as `from:`, and a bare domain (or `@domain`) as
-`domain:`. Case never matters. Blank lines and lines starting with `#`
-are ignored. Both the From and the Sender of a message are looked at.
+`domain:`. Case never matters. Both the From and the Sender of a message
+are looked at. Conditions joined with ` & ` must all match:
+
+    domain:region.example.gov & subject:invitación
+
+When several rules match one message, `allow` wins over `keep`, and
+`keep` over `block`, whatever their order in the file. So a wide blocking
+rule can live with narrow exceptions:
+
+    subject:oferta|descuento
+    allow:domain:example.edu
+    keep:domain:jstor.org
+
+Blank lines and lines starting with `#` are ignored. The file can be
+edited by hand; a wrong line stops the program with its line number, and
+nothing is done until it is fixed.
 
 Some advice:
 
@@ -174,14 +291,18 @@ Some advice:
   `contains:casacultural` catches it, while `domain:region.example.gov`
   would also catch everything else the regional government sends.
 - `contains:` suits senders that use a mailing service, whose address
-  changes but whose name does not.
+  changes but whose name does not; `header:List-Id=...` catches a
+  mailing list whatever address it is sent from.
+- `to:` catches mail sent to a list you are on (`to:todos-profesores`)
+  rather than to you.
 - Try new rules with `antispam run --dry-run` before the timer acts on
   them.
 - `subject:` rules are easy to make too wide: `subject:oferta` also
-  matches "Ofertas de cursos de la Facultad".
-
-The file can be edited by hand. A wrong line stops the program with its
-line number, and nothing is moved until it is fixed.
+  matches "Ofertas de cursos de la Facultad". Pair them with `allow:`
+  rules, or with another condition.
+- `header:` rules make each run ask for the headers of every message, a
+  little more work for the server; use them where the other kinds do not
+  serve.
 
 
 Settings
@@ -189,14 +310,66 @@ Settings
 
 `~/.config/py-antispam/config.toml` is optional:
 
-    tenant = "example.edu"          # the organization
+    tenant = "example.edu"          # the organization (Microsoft 365)
     folders = ["inbox", "junkemail"]    # folders to look at
     # days = 30                         # only the last 30 days (default: all)
     # client_id = "..."                 # another app id to sign in with
     # rules = "~/other/rules.txt"       # another rules file
+    # backend = "imap"                  # an IMAP mailbox (see below)
 
 Unknown keys are ignored. `XDG_CONFIG_HOME` and `XDG_STATE_HOME` move the
 folders, as usual.
+
+
+IMAP mailboxes
+--------------
+
+With `backend = "imap"`, py-antispam works on any IMAP server instead of
+Microsoft 365. The rules, the history, `restore`, `unsubscribe` and the
+timers work in the same way. The `[imap]` table of `config.toml` says
+where and how:
+
+    backend = "imap"
+
+    [imap]
+    host = "imap.fastmail.com"
+    user = "me@fastmail.com"
+    # port = 993                         # the default
+    # security = "ssl"                   # or "starttls"
+    # cafile = "~/bridge.pem"            # a certificate to trust
+    password_command = "secret-tool lookup service py-antispam"
+
+    # [imap.folders]                     # only if not found by themselves
+    # junkemail = "Spam"
+    # deleteditems = "Trash"
+
+The password is not written in the file: `password_command` is a command
+that prints it (here, from the desktop's keyring; store it once with
+`secret-tool store --label=py-antispam service py-antispam`). The
+environment variable `ANTISPAM_IMAP_PASSWORD` works too. A `password` key
+is accepted, but then keep the file private (`chmod 600`).
+
+The junk folder and the trash are found by the roles the server gives
+them (RFC 6154) or, failing that, by their usual names (Junk, Spam,
+Trash, Deleted Items, `[Gmail]/Spam`...); `antispam login` shows what it
+found, and `[imap.folders]` can name them. Folder names with letters
+outside ASCII are not supported.
+
+For some providers:
+
+- **Gmail**: `host = "imap.gmail.com"`. With two-step verification on,
+  make an app password (Google Account, Security, App passwords) and use
+  it as the password.
+- **Fastmail**: `host = "imap.fastmail.com"`, with an app password
+  (Settings, Privacy & Security, App passwords), with IMAP access.
+- **Proton Mail**: through Proton Mail Bridge, which runs on the
+  computer: `host = "127.0.0.1"`, `port = 1143`, `security = "starttls"`,
+  the user and password that Bridge shows, and `cafile` = the certificate
+  exported from Bridge (Settings, Export TLS certificates).
+
+Only the headers of each message are read, never its body. Messages are
+moved with the server's MOVE command where there is one; otherwise they
+are copied and then deleted from where they were.
 
 
 Files
@@ -206,19 +379,22 @@ Files
 |------|------|
 | `~/.config/py-antispam/config.toml` | settings (optional) |
 | `~/.config/py-antispam/rules.txt` | the rules |
-| `~/.local/state/py-antispam/token.json` | the session (readable only by you) |
-| `~/.local/state/py-antispam/moved.log` | every message moved: when, from, rule, subject |
+| `~/.local/state/py-antispam/token.json` | the Microsoft 365 session (readable only by you) |
+| `~/.local/state/py-antispam/history.jsonl` | every action: when, which, from which folder to which, the message's id, sender, rule and subject |
+| `~/.local/state/py-antispam/spared.json` | the restored messages, which runs leave alone |
 | `~/.local/state/py-antispam/expired-notified` | mark that the expiry notice was shown |
-| `~/.config/systemd/user/py-antispam.{service,timer}` | the timer, if installed |
+| `~/.local/state/py-antispam/moved.log.old` | the plain-text log of the first test builds, once converted to the history |
+| `~/.config/systemd/user/py-antispam*.{service,timer}` | the timers, if installed |
 
 
 Sign-in and the organization
 ----------------------------
 
-The program never sees your password or your second factor: both are
-typed in Microsoft's page. It keeps only a refresh token, in a file that
-only you can read, and asks for one permission: to read and change your
-own mail (`Mail.ReadWrite`). It cannot send mail, nor see anyone else's.
+The program never sees your Microsoft password or your second factor:
+both are typed in Microsoft's page. It keeps only a refresh token, in a
+file that only you can read, and asks for one permission: to read and
+change your own mail (`Mail.ReadWrite`). It cannot send mail, nor see
+anyone else's.
 
 By default it signs in as "Microsoft Graph Command Line Tools", a public
 application of Microsoft for scripts. Some organizations do not let their
@@ -247,26 +423,42 @@ Troubleshooting
   `antispam login --device`.
 - **"Graph error 429"**: Microsoft asks to slow down; the program waits
   and tries again by itself, up to five times, before it gives up.
-- **A message was moved by mistake**: it is in Deleted Items; move it back
-  in Outlook, and look at `antispam log` to see which rule caught it.
+- **"no junkemail folder found"** (IMAP): name the folder in
+  `[imap.folders]`.
+- **"the folder changed since"** (IMAP): the server renumbered the folder;
+  `restore` then looks for the message by its Message-ID.
+- **A message was moved by mistake**: `antispam restore` (or
+  `antispam restore --from SENDER`), and look at `antispam log` to see
+  which rule caught it; an `allow:` rule keeps it from happening again.
 
 
 Privacy
 -------
 
-Everything runs on your computer. The program talks only with Microsoft
-(`login.microsoftonline.com` and `graph.microsoft.com`), asks only for the
-sender, the subject, the date and the read mark of each message (never
-its body), and keeps nothing but the token and the log.
+Everything runs on your computer. The program talks only with your mail
+server (for Microsoft 365, `login.microsoftonline.com` and
+`graph.microsoft.com`), asks only for the sender, the recipients, the
+subject, the date, the read mark and the Message-ID of each message (and
+its headers when a rule or `unsubscribe` needs them), never its body, and
+keeps nothing but the token, the history and the list of restored
+messages. `unsubscribe` is the one exception: it contacts the sender's
+own server, and only when you run it.
 
 
-Tests
------
+Building and releasing
+----------------------
 
-    python3 tools/test.py
+    python3 tools/test.py           # the tests, each file in a process of its own
+    python3 tools/build_rpm.py      # the RPM, signed and checked, in build/rpm/
+    python3 tools/release.py        # RPM, ZIP and .tar.gz, all signed and checked
+    python3 tools/release.py --publish
 
-runs each test file in a process of its own, at the same time. They use a
-fake mailbox and a fake sign-in service, and never touch the network.
+The tests use a fake mailbox, a fake IMAP server connection and a fake
+sign-in service, and never touch the network. `tools/build_rpm.py` and
+`tools/release.py` sign with the project's key and check every signature
+with only the published public key before anything else; `--publish` then
+tags (a signed tag, checked), pushes and makes the release on GitHub. The
+docstring at the top of `tools/release.py` lists every step.
 
 
 License

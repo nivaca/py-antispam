@@ -2,7 +2,7 @@
 .\" Copyright (C) 2026 Nicolas Vaughan
 .TH ANTISPAM 1 "December 2026" "py-antispam 0.1.0" "User Commands"
 .SH NAME
-antispam \- move unwanted mail of a Microsoft 365 mailbox to Deleted Items
+antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .SH SYNOPSIS
 .B antispam login
 .RB [ \-\-tenant
@@ -18,6 +18,28 @@ antispam \- move unwanted mail of a Microsoft 365 mailbox to Deleted Items
 .RB [ \-q | \-\-quiet ]
 .RB [ \-\-notify ]
 .br
+.B antispam
+.RB { block | allow | keep | unblock }
+.IR RULE ...
+.br
+.B antispam restore
+.RB [ \-\-rule
+.IR RULE ]
+.RB [ \-\-from
+.IR TEXT ]
+.RB [ \-\-days
+.IR N ]
+.RB [ \-\-all ]
+.RB [ \-n | \-\-dry\-run ]
+.br
+.B antispam unsubscribe
+.RI [ SENDER ...]
+.RB [ \-n | \-\-dry\-run ]
+.RB [ \-\-open ]
+.RB [ \-\-again ]
+.RB [ \-\-days
+.IR N ]
+.br
 .B antispam senders
 .RB [ \-\-days
 .IR N ]
@@ -25,9 +47,13 @@ antispam \- move unwanted mail of a Microsoft 365 mailbox to Deleted Items
 .IR N ]
 .RB [ \-\-folder
 .IR FOLDER ]...
+.RB [ \-\-never\-read ]
 .br
-.B antispam block
-.IR RULE ...
+.B antispam
+.RB { stats | summary }
+.RB [ \-\-days
+.IR N ]
+.RB [ \-\-notify ]
 .br
 .B antispam
 .RB { rules | status | logout }
@@ -40,12 +66,15 @@ antispam \- move unwanted mail of a Microsoft 365 mailbox to Deleted Items
 .RB { install | remove }
 .RB [ \-\-every
 .IR MINUTES ]
+.RB [ \-\-no\-summary ]
 .SH DESCRIPTION
 .B antispam
-looks at the Inbox and the Junk Email folder of a Microsoft 365 mailbox,
-through Microsoft Graph, and moves the messages that match a rule to
-Deleted Items, marking them as read first.
-Every message moved is written in a log, with the rule that caught it.
+looks at the Inbox and the junk folder of a Microsoft 365 mailbox
+(through Microsoft Graph) or of an IMAP mailbox, and does what its rules
+say: it marks blocked messages as read and moves them to the trash, takes
+protected ones out of the junk folder, and leaves allowed ones alone.
+Every action is written in a history, with the rule that caused it, and
+can be undone.
 Unlike the Outlook block list, which only sends mail to Junk Email, it
 also acts on mail the spam filter has already put aside.
 .PP
@@ -54,7 +83,7 @@ From the source folder, the program runs as
 .SH COMMANDS
 .TP
 .B login
-Sign in.
+Sign in to Microsoft 365.
 The browser opens on Microsoft's sign-in page, where the password and the
 second factor are typed; only a refresh token is kept.
 .B \-\-device
@@ -67,16 +96,18 @@ setting, or
 it is kept with the session.
 .B \-\-client\-id
 signs in with another application id.
+With an IMAP mailbox, it connects and shows the folders found.
 .TP
 .B logout
-Forget the session.
+Forget the Microsoft 365 session.
 .TP
 .B status
-Show the folders, their numbers of messages and unread messages, and how
-many rules there are.
+Show the folders, their numbers of messages and unread messages, and the
+rules of each kind.
 .TP
 .B run
-Move the matching messages, of any age, to Deleted Items.
+Trash the blocked messages, of any age, and rescue the kept ones from the
+junk folder.
 .B \-n
 or
 .B \-\-dry\-run
@@ -88,21 +119,20 @@ days.
 .B \-q
 or
 .B \-\-quiet
-prints nothing when nothing is moved.
+prints nothing when nothing is done.
 .B \-\-notify
 shows a desktop notification, once, if the session expired.
 .TP
-.B senders
-Count the messages of each sender address and show the
-.I N
-that send the most (default 30); senders already caught by a rule are
-marked with it.
-.B \-\-folder
-may be repeated.
+.BR block ", " allow ", " keep
+Add rules to the rules file, after checking them: for mail to trash,
+mail never to touch, and mail to take out of the junk folder.
+Repeated rules are skipped.
 .TP
-.B block
-Add rules to the rules file, after checking them; repeated ones are
-skipped.
+.B unblock
+Remove rules from the rules file (compared as rules, so
+.B b.com
+removes
+.BR domain:b.com ).
 .TP
 .B rules
 Show the rules file and its rules.
@@ -110,21 +140,87 @@ Show the rules file and its rules.
 .B log
 Show the last
 .I N
-lines (default 20) of the log of moved messages.
+actions (default 20).
+.TP
+.B restore
+Move trashed messages back where they came from: those of the last run,
+or those of a rule
+.RB ( \-\-rule ),
+of a sender
+.RB ( \-\-from ),
+of the last
+.I N
+days
+.RB ( \-\-days ),
+or all
+.RB ( \-\-all ).
+Later runs leave restored messages alone.
+.TP
+.B unsubscribe
+Unsubscribe from the blocked senders, by the
+.B List-Unsubscribe
+header of each one's newest message: with a one-click request (RFC 8058)
+when offered; otherwise the link is opened
+.RB ( \-\-open )
+or shown.
+Senders already unsubscribed are skipped unless
+.BR \-\-again .
+.TP
+.B senders
+Count the messages, and the unread ones, of each sender address and show
+the
+.I N
+that send the most (default 30); senders matched by a rule are marked
+with it.
+.B \-\-never\-read
+keeps those never read.
+.B \-\-folder
+may be repeated.
+.TP
+.B stats
+Show how many messages each rule acted on, and when it last did.
+.TP
+.B summary
+Say what was done in the last
+.I N
+days (default 7);
+.B \-\-notify
+also shows it on the desktop, if anything was done.
 .TP
 .B timer
 .B install
-writes and starts a systemd user timer that runs
+writes and starts systemd user timers: one runs
 .B "antispam run \-\-quiet \-\-notify"
 every
 .I MINUTES
-(default 10);
+(default 10), the other
+.B "antispam summary \-\-notify"
+every Monday at 9:00, unless
+.BR \-\-no\-summary .
 .B remove
-stops it and deletes it.
+stops and deletes them.
 .SH RULES
-One rule per line, as
-.IR KIND : VALUE ;
-case does not matter, and lines starting with
+One rule per line:
+.RI [ ACTION :] KIND : VALUE
+.RB [ " & "
+.IR KIND : VALUE ...].
+The action is
+.B block
+(the default),
+.B allow
+or
+.BR keep ;
+.B allow
+wins over
+.BR keep ,
+and
+.B keep
+over
+.BR block .
+Conditions joined with
+.B " & "
+must all match.
+Case does not matter, and lines starting with
 .B #
 are comments.
 .TP
@@ -140,6 +236,14 @@ that text in the sender's address or name.
 .TP
 .BI subject: regex
 a Python regular expression found in the subject.
+.TP
+.BI to: text
+that text in a recipient's address or name (To, Cc).
+.TP
+.BI header: Name = regex
+a regular expression found in a header;
+.BI header: Name
+alone: the header is there.
 .PP
 A bare address means
 .BR from: .
@@ -148,34 +252,62 @@ Both the From and the Sender of a message are looked at.
 .TP
 .I ~/.config/py-antispam/config.toml
 Settings (optional):
+.BR backend " (" graph " or " imap ),
 .BR tenant ,
 .BR client_id ,
 .B folders
 (default
 .BR "[\(dqinbox\(dq, \(dqjunkemail\(dq]" ),
 .B days
-(default: no limit) and
-.BR rules .
+(default: no limit),
+.BR rules ,
+and the
+.B [imap]
+table:
+.BR host ,
+.BR port ,
+.BR user ,
+.BR security " (" ssl " or " starttls ),
+.BR cafile ,
+.B password_command
+and
+.BR [imap.folders] .
 .TP
 .I ~/.config/py-antispam/rules.txt
 The rules.
 .TP
 .I ~/.local/state/py-antispam/token.json
-The session, readable only by its owner.
+The Microsoft 365 session, readable only by its owner.
 .TP
-.I ~/.local/state/py-antispam/moved.log
-The log of moved messages.
+.I ~/.local/state/py-antispam/history.jsonl
+Every action, one JSON object per line.
 .TP
-.I ~/.config/systemd/user/py-antispam.service ", " py-antispam.timer
-The timer.
+.I ~/.local/state/py-antispam/spared.json
+The restored messages, which runs leave alone.
+.TP
+.I ~/.config/systemd/user/py-antispam*.service ", " .timer
+The timers.
+.SH ENVIRONMENT
+.TP
+.B ANTISPAM_IMAP_PASSWORD
+The IMAP password, when there is no
+.BR password_command .
+.TP
+.BR XDG_CONFIG_HOME ", " XDG_STATE_HOME
+Move the folders above.
 .SH EXIT STATUS
 0 on success; 1 on an error (no session, an expired session, a wrong
-rule, an error of Graph); 130 if interrupted.
+rule, an error of the mail server, no such rule to remove); 130 if
+interrupted.
 .SH EXAMPLES
 .nf
 antispam login \-\-tenant example.edu
 antispam block contains:casacultural
+antispam allow domain:example.edu
+antispam block "domain:region.example.gov & subject:invitación"
 antispam run \-\-dry\-run
+antispam restore \-\-from casacultural
+antispam unsubscribe \-\-dry\-run
 antispam timer install \-\-every 15
 .fi
 .SH AUTHOR

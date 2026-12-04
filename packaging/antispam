@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Nicolas Vaughan
+"""El comando antispam del RPM: el paquete vive en /usr/share/py-antispam."""
+
+import sys
+
+if sys.version_info < (3, 14):
+    sys.exit("py-antispam needs Python 3.14 or later.")
+
+# Primero la copia instalada, antes que cualquier otra
+sys.path.insert(0, "/usr/share/py-antispam")
+
+from antispam.cli import main  # noqa: E402
+
+sys.exit(main())

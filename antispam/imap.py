@@ -171,9 +171,12 @@ class Imap:
     def from_settings(cls, settings: dict) -> "Imap":
         if not settings.get("host") or not settings.get("user"):
             raise ImapError("set host and user in the [imap] table of config.toml")
+        # El certificado puede escribirse con ~
+        cafile = settings.get("cafile")
+        cafile = os.path.expanduser(cafile) if cafile else None
         return cls(settings["host"], settings["user"], password_from(settings),
                    int(settings.get("port", 993)), settings.get("security", "ssl"),
-                   settings.get("cafile"), settings.get("folders"))
+                   cafile, settings.get("folders"))
 
     # --- conexión ---
 
