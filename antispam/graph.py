@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Nicolas Vaughan
+"""Cliente mínimo de Microsoft Graph para el correo: listar los mensajes
+de una bandeja y moverlos a otra. Reintenta cuando Graph pide esperar
+(429, 503) y renueva el token una vez si caduca a mitad de camino."""
+
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+BASE = "https://graph.microsoft.com/v1.0"
+# Campos que hacen falta para decidir; así las respuestas son pequeñas
+FIELDS = "id,subject,from,sender,receivedDateTime"
+RETRIES = 5
+
+
+class GraphError(Exception):
+    """Graph refused a request."""
+
+    def __init__(self, status: int, text: str):
+        super().__init__(f"Graph error {status}: {text}")
+        self.status = status
+
+
+class Graph:
+    def __init__(self, token, opener=urllib.request.urlopen, sleep=time.sleep):
+        # token(force=False) -> str, como Session.token
+        self.token = token
+        self.opener = opener
+        self.sleep = sleep
+
+    def request(self, method: str, url: str, body: dict | None = None) -> dict:
+        """One call to Graph; URL may be a path under v1.0 or a full link."""
+        if not url.startswith("https://"):
+            url = BASE + url
+        data = json.dumps(body).encode() if body is not None else None
+        refreshed = False
+        for attempt in range(RETRIES):
+            req = urllib.request.Request(url, data=data, method=method)
+            req.add_header("Authorization", "Bearer " + self.token(force=refreshed))
+            if data is not None:
+                req.add_header("Content-Type", "application/json")
+            try:
+                with self.opener(req, timeout=60) as r:
+                    raw = r.read()
+                return json.loads(raw) if raw else {}
+            except urllib.error.HTTPError as e:
+                # Token vencido o revocado: se renueva una sola vez
+                if e.code == 401 and not refreshed:
+                    refreshed = True
+                    continue
+                # Graph pide esperar: se respeta Retry-After
+                if e.code in (429, 503, 504) and attempt < RETRIES - 1:
+                    wait = e.headers.get("Retry-After") if e.headers else None
+                    self.sleep(int(wait) if wait and wait.isdigit() else 2 ** attempt)
+                    continue
+                raise GraphError(e.code, error_text(e)) from None
+        raise GraphError(0, "too many retries")
+
+    def folder(self, name: str) -> dict:
+        """Name and counts of a mail folder (inbox, junkemail...)."""
+        return self.request("GET", f"/me/mailFolders/{name}"
+                            "?$select=displayName,totalItemCount,unreadItemCount")
+
+    def messages(self, folder: str, since: datetime):
+        """The messages of FOLDER received since SINCE, newest first."""
+        stamp = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        query = urllib.parse.urlencode({
+            "$select": FIELDS,
+            "$filter": f"receivedDateTime ge {stamp}",
+            "$orderby": "receivedDateTime desc",
+            "$top": "100",
+        }, quote_via=urllib.parse.quote)
+        url = f"/me/mailFolders/{folder}/messages?{query}"
+        # Se siguen las páginas que indica @odata.nextLink
+        while url:
+            page = self.request("GET", url)
+            yield from page.get("value", [])
+            url = page.get("@odata.nextLink")
+
+    def move(self, message_id: str, destination: str = "deleteditems") -> dict:
+        """Move a message to another folder (the Deleted Items, by default)."""
+        mid = urllib.parse.quote(message_id, safe="")
+        return self.request("POST", f"/me/messages/{mid}/move",
+                            {"destinationId": destination})
+
+
+def error_text(e: urllib.error.HTTPError) -> str:
+    """The message of a Graph error answer, or its HTTP reason."""
+    try:
+        body = json.load(e)
+        return body["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return str(e.reason)

@@ -1,0 +1,70 @@
+How py-antispam was made
+========================
+
+py-antispam moves unwanted mail of a Microsoft 365 mailbox to Deleted
+Items, following rules written in a plain text file. Nicolas Vaughan made
+it in December 2026. It came from a plain annoyance: my university
+mailbox received promotional mail every week from senders I had blocked
+many times in Outlook, and the messages kept arriving, in the Inbox or in
+Junk Email. Here I explain how it was made, in one stage.
+
+py-antispam is free software, under the GNU General Public License,
+version 3 or later. It is written in Python, which is under the Python
+Software Foundation License, and uses only its standard library. No code
+was copied from other projects.
+
+Nicolas Vaughan is Associate Professor of Literature at the School of Arts
+and Humanities of the Universidad de los Andes, Bogotá, Colombia.
+
+1. A first version
+------------------
+
+The first question was why Outlook's own tools did not work. The block
+list of Microsoft 365 only sends a message to Junk Email; it never deletes
+it. Inbox rules, on the other hand, do not run on mail that the spam
+filter has already put in Junk. Between both, a blocked sender stays in
+the mailbox. A program that works from outside, at intervals, does not
+depend on either.
+
+For the access I chose Microsoft Graph and not IMAP. IMAP in Microsoft
+365 needs OAuth as well, and many organizations turn it off; Graph is
+what Outlook on the web itself uses. The sign-in is OAuth 2.0 with two
+ways in: in the browser, with an authorization code, PKCE and a
+redirection to a small server on localhost, and with a device code for
+when the browser way fails. The program signs in by default as the public
+application of Microsoft for Graph scripts, and asks only for
+`Mail.ReadWrite` and a refresh token. The token is kept in a file with
+permissions 0600. No password is stored.
+
+I wanted no dependencies, so the OAuth requests, the calls to Graph, the
+paging and the waits when Graph says to slow down (429 and 503, with
+Retry-After) are written with `urllib`. An expired access token is
+renewed once and the request repeated.
+
+The rules are a text file, one per line, because it is easy to edit by
+hand and easy to add to from the command line (`antispam block`). There
+are four kinds: an exact address, a domain with its subdomains, a text
+contained in the address or in the name, and a regular expression on the
+subject. The "contains" kind came from the promotional senders that use
+a mailing service, whose address changes but whose name does not. Each
+rule is checked when it is added, so a wrong regular expression never
+reaches the file.
+
+The program moves messages to Deleted Items, not further. A mistake can
+then be undone in Outlook, and every message moved is written in a log
+with the rule that caught it. `run --dry-run` shows what would be moved,
+and `senders` counts who writes the most, to help write the rules. At
+last, `timer install` writes a systemd user timer that runs the program
+every few minutes.
+
+Testing
+-------
+
+There are 41 tests in five files, run in parallel by `tools/test.py`.
+They check the reading of the rules and when they match, the sweep of the
+folders against a fake mailbox (what moves, what stays, the log, the dry
+run), the Graph client with a fake connection (paging, the move request,
+the waits, the renewal of the token, the error messages), the two ways of
+signing in against a fake Entra (the browser way with a real server on
+localhost), and the command line. The program has 18 files and about
+1,500 lines of Python.
