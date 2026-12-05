@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
 .\" Copyright (C) 2026 Nicolas Vaughan
-.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.2" "User Commands"
+.TH ANTISPAM 1 "December 2026" "py-antispam 0.2.3" "User Commands"
 .SH NAME
 antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .SH SYNOPSIS
@@ -107,6 +107,13 @@ go through every account, each under a line
 .B summary
 adds them up; the other commands take the main account.
 The accounts share the rules file.
+An account with
+.B "enabled = false"
+is skipped by the commands that go through every account (and so by the
+timer), and named by
+.BR status ;
+.BI "\-a " NAME
+still reaches it.
 .SH COMMANDS
 .TP
 .B login

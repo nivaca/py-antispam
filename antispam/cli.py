@@ -182,8 +182,12 @@ def choose(accounts: list[config.Settings], wanted, command: str) -> list[config
         if missing:
             raise ValueError(f"no account {missing[0]!r} in config.toml "
                              f"(there are: {', '.join(names)})")
+        # Nombrada con -a, una cuenta apagada se usa igual (para probarla)
         return [names[w] for w in dict.fromkeys(wanted)]
-    return accounts if command in EVERY or command == "summary" else accounts[:1]
+    if command in EVERY or command == "summary":
+        return [s for s in accounts if s.enabled]
+    # login, logout, las reglas y el temporizador: la cuenta principal
+    return accounts[:1]
 
 
 def main(argv=None, settings: config.Settings | None = None, mailbox=None,
@@ -198,6 +202,10 @@ def main(argv=None, settings: config.Settings | None = None, mailbox=None,
     except (ValueError, OSError) as e:
         print(f"antispam: {e}", file=sys.stderr)
         return 1
+    off = [s.name for s in accounts if not s.enabled]
+    if not chosen:
+        print("All accounts are disabled (enabled = false in config.toml).")
+        return 0
     # El resumen suma todas las cuentas: un solo aviso
     if args.command == "summary":
         return cmd_summary(args, [history_of(s) for s in chosen])
@@ -220,6 +228,9 @@ def main(argv=None, settings: config.Settings | None = None, mailbox=None,
             code = 1
         except KeyboardInterrupt:
             return 130
+    # status dice también cuáles están apagadas
+    if args.command == "status" and off and not args.account:
+        print(f"disabled: {', '.join(off)}")
     return code
 
 

@@ -1,6 +1,17 @@
 Cambios
 =======
 
+0.2.3 (aún sin publicar)
+------------------------
+
+- Una cuenta se puede apagar con `enabled = false`, arriba en
+  `config.toml` para la cuenta principal o en su tabla `[accounts.NOMBRE]`
+  para otra. Los comandos que pasan por todas las cuentas (y con ellos el
+  temporizador y el resumen semanal) la saltan; `status` la nombra; `-a
+  NOMBRE` todavía llega a ella, para probarla a mano. Sus contraseñas, su
+  historial y su token se conservan, y `enabled = true` (o ninguna clave)
+  la vuelve a encender.
+
 0.2.2 (2026-12-04)
 ------------------
 

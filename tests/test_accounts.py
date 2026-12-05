@@ -167,5 +167,73 @@ class RunTest(Base):
         self.assertEqual(send.call_count, 1)
 
 
+
+class SwitchTest(RunTest):
+    """enabled = false: an account the commands for all of them skip."""
+
+    def switch_off(self, *names):
+        text = self.config.read_text()
+        for name in names:
+            if name == "work":
+                # La cuenta principal: la clave va arriba, antes de las tablas
+                text = "enabled = false\n" + text
+            elif f"[accounts.{name}]\n" in text:
+                # La tabla ya existe: la clave va dentro (otra igual no es TOML)
+                text = text.replace(f"[accounts.{name}]\n",
+                                    f"[accounts.{name}]\nenabled = false\n")
+            else:
+                text += f"\n[accounts.{name}]\nenabled = false\n"
+        self.config.write_text(text)
+
+    def test_config(self):
+        self.switch_off("gmail")
+        found = {s.name: s.enabled for s in config.load_all()}
+        self.assertEqual(found, {"work": True, "gmail": False, "fastmail": True})
+
+    def test_only_true_or_false(self):
+        self.config.write_text(self.config.read_text() + '\n[accounts.gmail]\nenabled = "no"\n')
+        with self.assertRaisesRegex(ValueError, "enabled must be true or false"):
+            config.load_all()
+
+    def test_run_skips_it(self):
+        self.switch_off("gmail", "fastmail")
+        self.run_cli("block", "spam.net")
+        _, out, _ = self.run_cli("run")
+        self.assertEqual(len(self.boxes["work"].trash), 1)
+        self.assertEqual(self.boxes["gmail"].actions, [])
+        # Una sola cuenta: sin cabeceras
+        self.assertNotIn("==", out)
+
+    def test_named_it_still_works(self):
+        self.switch_off("gmail")
+        self.run_cli("block", "spam.net")
+        self.run_cli("run", "-a", "gmail")
+        self.assertEqual({m["id"] for m in self.boxes["gmail"].trash}, {"g1", "g3"})
+
+    def test_status_names_them(self):
+        self.switch_off("gmail", "fastmail")
+        _, out, _ = self.run_cli("status")
+        self.assertIn("disabled: gmail, fastmail", out)
+        _, out, _ = self.run_cli("status", "-a", "work")
+        self.assertNotIn("disabled", out)
+
+    def test_main_account_off(self):
+        self.switch_off("work")
+        self.run_cli("block", "spam.net")
+        self.run_cli("run")
+        self.assertEqual(self.boxes["work"].actions, [])
+        self.assertEqual(len(self.boxes["gmail"].trash), 2)
+        # Las reglas siguen siendo de la cuenta principal
+        _, out, _ = self.run_cli("rules")
+        self.assertIn("domain:spam.net", out)
+
+    def test_all_off(self):
+        self.switch_off("work", "gmail", "fastmail")
+        code, out, _ = self.run_cli("run")
+        self.assertEqual(code, 0)
+        self.assertIn("All accounts are disabled", out)
+        _, out, _ = self.run_cli("summary")
+        self.assertIn("All accounts are disabled", out)
+
 if __name__ == "__main__":
     unittest.main()

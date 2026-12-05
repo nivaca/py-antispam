@@ -7,7 +7,7 @@ Graph, and on any IMAP mailbox. Nicolas Vaughan made
 it in December 2026. It came from a plain annoyance: my university
 mailbox received promotional mail every week from senders I had blocked
 many times in Outlook, and the messages kept arriving, in the Inbox or in
-Junk Email. Here I explain how it was made, in fourteen stages.
+Junk Email. Here I explain how it was made, in fifteen stages.
 
 py-antispam is free software, under the GNU General Public License,
 version 3 or later. It is written in Python, which is under the Python
@@ -316,10 +316,23 @@ tracked file. The addresses go by a white list (the project's own, the
 example domains, and placeholders such as `me@` at the real providers),
 so the test never has to name a real address to catch it.
 
+15. An account switched off
+---------------------------
+
+With three mailboxes in the timer, I soon wanted to leave two of them
+aside for a while without losing them. Commenting out their tables in
+`config.toml` worked, but it was clumsy, and `status` said nothing of
+them. So an account now takes `enabled = false`: the commands that go
+through every account skip it, the timer and the weekly summary with
+them, and `status` names it at the end. `-a NAME` still reaches it, to
+try it by hand before switching it on again. The key must be a real
+`true` or `false`: a quoted `"no"` would be true in Python, and is
+refused.
+
 Testing
 -------
 
-There are 170 tests in thirteen files, run in parallel by `tools/test.py`,
+There are 182 tests in thirteen files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left
@@ -337,7 +350,8 @@ browser way with a real server on localhost); the desktop notices; the
 command line and the timers; that versions, changelogs and the
 package agree; the deposit for Zenodo, against a fake Zenodo; the
 accounts of `config.toml`, which ones a command goes through, the headers,
-an account that fails, the summary of all of them; the token in a
+an account that fails, the summary of all of them, an account switched
+off; the token in a
 fake keyring, its move from the old file, and that it is never taken for
 an IMAP password; that no token follows a redirect or a foreign link,
 that each IMAP account takes only its own password, and the permissions
@@ -348,4 +362,4 @@ own Microsoft 365 mailbox with `--dry-run` before it was allowed to move
 anything. The IMAP class was then tried on a Gmail and a Fastmail
 mailbox: signing in, the folders found, `status`, `senders` and a dry run
 of all three accounts, also from a systemd service. The program has 36
-files of Python and about 6,800 lines, tests and tools included.
+files of Python and about 6,900 lines, tests and tools included.

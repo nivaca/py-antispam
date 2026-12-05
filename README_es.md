@@ -402,6 +402,19 @@ da un archivo propio. Cada cuenta de más guarda su historial, sus mensajes
 devueltos y su token en `~/.local/state/py-antispam/accounts/NOMBRE/`; la
 principal los guarda donde siempre.
 
+Una cuenta se apaga con `enabled = false` en su tabla (para la cuenta
+principal, arriba en el archivo):
+
+    [accounts.gmail]
+    enabled = false
+
+Los comandos que pasan por todas las cuentas la saltan, y también el
+temporizador y el resumen semanal; `status` termina con una línea
+`disabled: gmail`. `-a gmail` todavía llega a ella, para probarla a mano.
+Nada de ella se pierde: su contraseña sigue en el llavero y su historial
+en su carpeta, y quitar la línea (o `enabled = true`) la vuelve a
+encender.
+
 
 Buzones IMAP
 ------------

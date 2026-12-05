@@ -392,6 +392,18 @@ own. Each extra account keeps its history, its restored messages and its
 token in `~/.local/state/py-antispam/accounts/NAME/`; the main account
 keeps them where they always were.
 
+An account is switched off with `enabled = false` in its table (for the
+main account, at the top of the file):
+
+    [accounts.gmail]
+    enabled = false
+
+The commands that go through every account skip it, and so do the timer
+and the weekly summary; `status` ends with a line `disabled: gmail`.
+`-a gmail` still reaches it, to try it by hand. Nothing of it is lost:
+its password stays in the keyring and its history in its folder, and
+removing the line (or `enabled = true`) turns it on again.
+
 
 IMAP mailboxes
 --------------

@@ -3,4 +3,4 @@
 """py-antispam: manda a la papelera el correo no deseado de un buzón de
 Microsoft 365, según reglas propias, por medio de Microsoft Graph."""
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"

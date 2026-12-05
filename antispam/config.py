@@ -53,6 +53,8 @@ class Settings:
     name: str = DEFAULT_NAME
     # La cuenta principal (las claves de primer nivel de config.toml)
     main: bool = True
+    # enabled = false: los comandos que van por todas las cuentas la saltan
+    enabled: bool = True
     # "graph" (Microsoft 365) o "imap" (cualquier otro servidor)
     backend: str = "graph"
     # La tabla [imap] de config.toml: host, port, user, security, cafile,
@@ -146,6 +148,11 @@ def apply(path: Path, s: Settings, data: dict) -> Settings:
         s.token_store = str(data["token_store"]).lower()
         if s.token_store not in ("file", "keyring"):
             raise ValueError(f"{path}: token_store must be 'file' or 'keyring'")
+    if "enabled" in data:
+        # Solo true o false: un "no" entre comillas sería verdadero
+        if not isinstance(data["enabled"], bool):
+            raise ValueError(f"{path}: enabled must be true or false")
+        s.enabled = data["enabled"]
     if "tenant" in data:
         s.tenant = str(data["tenant"])
     if "client_id" in data:

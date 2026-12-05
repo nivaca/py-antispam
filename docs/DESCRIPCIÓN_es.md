@@ -1,4 +1,4 @@
-# py-antispam 0.2.1: descripción
+# py-antispam 0.2.3: descripción
 
 ## Análisis
 
@@ -30,13 +30,13 @@ La decisión principal fue separar el buzón de todo lo demás. Los dos buzones 
 
 Cada regla tiene una acción y una o más condiciones unidas con `&`. Las acciones son `block` (a la papelera), `allow` (nunca se toca) y `keep` (sale del correo no deseado); si varias coinciden, gana `allow`, luego `keep` y luego `block`, sin importar el orden del archivo. Las condiciones miran la dirección, el dominio, el nombre, el asunto, los destinatarios o una cabecera.
 
-Hay una cuenta principal y, si se quiere, otras en tablas `[accounts.NOMBRE]` de `config.toml`, cada una de Microsoft 365 o IMAP. Comparten las reglas, pero cada una guarda su historial, porque el identificador de un mensaje IMAP no vale en otro servidor; los comandos que leen los buzones pasan por todas, o por las que diga `-a`, y una cuenta que falla no detiene las demás.
+Hay una cuenta principal y, si se quiere, otras en tablas `[accounts.NOMBRE]` de `config.toml`, cada una de Microsoft 365 o IMAP. Comparten las reglas, pero cada una guarda su historial, porque el identificador de un mensaje IMAP no vale en otro servidor; los comandos que leen los buzones pasan por todas, o por las que diga `-a`, y una cuenta que falla no detiene las demás. Una cuenta con `enabled = false` queda fuera de esos comandos (y del temporizador) sin perder sus contraseñas ni su historial; `status` la nombra y `-a` todavía llega a ella.
 
 Los mensajes van a la papelera y no más allá. Cada acción queda en un historial de líneas JSON con el identificador del mensaje y su Message-ID, y desde allí se deshace.
 
 ## Implementación
 
-Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 36 archivos de Python y unas 6800 líneas, con pruebas y herramientas.
+Está escrito en Python 3.14, solo con la biblioteca estándar. Tiene 36 archivos de Python y unas 6900 líneas, con pruebas y herramientas.
 
 ### Inicio de sesión
 
@@ -60,7 +60,7 @@ urllib copia todas las cabeceras de una petición, también la del token, a la d
 
 ## Validación
 
-Hay 170 pruebas en trece archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; el depósito para Zenodo, contra un Zenodo falso; las cuentas de `config.toml` y por cuáles pasa cada comando; el token en un llavero falso, su paso desde el archivo de antes y que nunca se confunda con una contraseña IMAP; que ningún token siga una redirección ni un enlace a otro sitio, que cada cuenta IMAP tome solo su contraseña y los permisos de lo que se guarda; y que nada privado esté en el repositorio (direcciones reales, rutas de una casa, contraseñas escritas, tokens o claves privadas).
+Hay 182 pruebas en trece archivos, que `tools/test.py` corre en paralelo, cada archivo en un proceso propio. Cubren la lectura de las reglas, sus acciones y condiciones; una pasada contra un buzón falso (lo que va a la papelera, lo que se rescata, lo que se deja, la marca de leído, el historial, la simulación); deshacer, por pasada, regla o remitente, por identificador o por Message-ID; los recuentos y el resumen; el cliente de Graph con una conexión falsa; la clase IMAP con una conexión falsa que responde como `imaplib`, incluida una pasada completa y su deshacer; la baja de un clic; las dos maneras de entrar contra un Entra falso; los avisos; la línea de comandos y los temporizadores; que coincidan las versiones, los registros de cambios y el paquete; el depósito para Zenodo, contra un Zenodo falso; las cuentas de `config.toml`, por cuáles pasa cada comando y las que están apagadas; el token en un llavero falso, su paso desde el archivo de antes y que nunca se confunda con una contraseña IMAP; que ningún token siga una redirección ni un enlace a otro sitio, que cada cuenta IMAP tome solo su contraseña y los permisos de lo que se guarda; y que nada privado esté en el repositorio (direcciones reales, rutas de una casa, contraseñas escritas, tokens o claves privadas).
 
 Además, cada cambio que lee el buzón se probó con `--dry-run` sobre un buzón real de Microsoft 365 antes de moverse nada. La clase IMAP se probó luego con buzones reales de Gmail y Fastmail: la entrada, las carpetas encontradas, `status`, `senders` y una simulación de las tres cuentas, también desde un servicio de systemd. Ninguna de las dos acepta la contraseña de la cuenta por IMAP, solo una de aplicación; Microsoft 365 no admite IMAP con contraseña, de modo que esa cuenta sigue en Graph.
 
