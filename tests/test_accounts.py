@@ -235,5 +235,87 @@ class SwitchTest(RunTest):
         _, out, _ = self.run_cli("summary")
         self.assertIn("All accounts are disabled", out)
 
+
+class EnableTest(Base):
+    """antispam enable / disable: only the enabled line of config.toml changes."""
+
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def states(self):
+        return {s.name: s.enabled for s in config.load_all()}
+
+    def test_round_trip(self):
+        before = self.config.read_text()
+        code, out, _ = self.run_cli("disable", "gmail", "fastmail")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "gmail: disabled\nfastmail: disabled\n")
+        self.assertEqual(self.states(), {"work": True, "gmail": False, "fastmail": False})
+        _, out, _ = self.run_cli("enable", "gmail", "fastmail")
+        self.assertEqual(self.states(), {"work": True, "gmail": True, "fastmail": True})
+        # Lo demás del archivo queda como estaba
+        after = self.config.read_text()
+        for line in before.splitlines():
+            self.assertIn(line, after)
+
+    def test_existing_table_gets_the_line(self):
+        self.run_cli("disable", "fastmail")
+        text = self.config.read_text()
+        # Bajo su cabecera, no en una tabla repetida
+        self.assertEqual(text.count("[accounts.fastmail]"), 1)
+        self.assertIn("[accounts.fastmail]\nenabled = false\ndays = 30\n", text)
+
+    def test_main_account(self):
+        self.config.write_text("# my settings\n" + self.config.read_text())
+        self.run_cli("disable", "work")
+        text = self.config.read_text()
+        self.assertFalse(self.states()["work"])
+        # Arriba, antes de la primera tabla, después del comentario
+        self.assertTrue(text.startswith("# my settings\n"))
+        self.assertLess(text.index("enabled = false"), text.index("[accounts."))
+        self.run_cli("enable", "work")
+        self.assertIn("enabled = true", self.config.read_text())
+        self.assertTrue(self.states()["work"])
+
+    def test_already(self):
+        before = self.config.stat().st_mtime_ns
+        _, out, _ = self.run_cli("enable", "gmail")
+        self.assertEqual(out, "gmail: already enabled\n")
+        # Nada cambió: el archivo ni se reescribe
+        self.assertEqual(self.config.stat().st_mtime_ns, before)
+
+    def test_unknown_account(self):
+        before = self.config.read_text()
+        code, _, err = self.run_cli("disable", "yahoo")
+        self.assertEqual(code, 1)
+        self.assertIn("no account 'yahoo'", err)
+        self.assertEqual(self.config.read_text(), before)
+
+    def test_file_stays_private(self):
+        import stat
+        self.run_cli("disable", "gmail")
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+        self.assertEqual([p.name for p in self.config.parent.iterdir()], ["config.toml"])
+
+    def test_no_config_file(self):
+        self.config.unlink()
+        self.run_cli("disable", "main")
+        self.assertEqual(self.config.read_text(), "enabled = false\n")
+        self.assertEqual(self.states(), {"main": False})
+
+    def test_switched(self):
+        # Cases the command meets: a spaced header, a key already there,
+        # a table only through its subtables
+        text = '[ accounts . "gmail" ]\nenabled = true # mine\n[accounts.x.imap]\nhost = "h"\n'
+        out = config.switched(text, "gmail", False)
+        self.assertIn('[ accounts . "gmail" ]\nenabled = false\n', out)
+        out = config.switched(text, "x", False)
+        self.assertTrue(out.endswith('host = "h"\n\n[accounts.x]\nenabled = false\n'))
+        import tomllib
+        self.assertFalse(tomllib.loads(out)["accounts"]["x"]["enabled"])
+
 if __name__ == "__main__":
     unittest.main()

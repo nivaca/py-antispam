@@ -123,7 +123,20 @@ keyring). Nothing changes in the mailbox or in your Microsoft account.
 
 Shows the folders that are looked at, with their numbers of messages and
 unread messages, and how many rules there are of each kind. It is also a
-quick way to check that the session still works.
+quick way to check that the session still works. Accounts switched off
+are named on a last line, `disabled: ...`.
+
+### enable, disable
+
+    antispam disable NAME...
+    antispam enable NAME...
+
+Switch accounts of `config.toml` off and on again (see "Several
+accounts"). They write `enabled = false` or `true` in the account's table,
+or change the line if it is there, and leave the rest of the file as it
+was, comments included; for the main account, the line goes at the top.
+The new file is read back before it replaces the old one, and stays
+readable only by you.
 
 ### run
 
@@ -392,8 +405,9 @@ own. Each extra account keeps its history, its restored messages and its
 token in `~/.local/state/py-antispam/accounts/NAME/`; the main account
 keeps them where they always were.
 
-An account is switched off with `enabled = false` in its table (for the
-main account, at the top of the file):
+An account is switched off with `antispam disable NAME`, which writes
+`enabled = false` in its table (for the main account, at the top of the
+file); the line can also be written by hand:
 
     [accounts.gmail]
     enabled = false
@@ -402,7 +416,8 @@ The commands that go through every account skip it, and so do the timer
 and the weekly summary; `status` ends with a line `disabled: gmail`.
 `-a gmail` still reaches it, to try it by hand. Nothing of it is lost:
 its password stays in the keyring and its history in its folder, and
-removing the line (or `enabled = true`) turns it on again.
+`antispam enable NAME` (or `enabled = true`, or no line) turns it on
+again.
 
 
 IMAP mailboxes

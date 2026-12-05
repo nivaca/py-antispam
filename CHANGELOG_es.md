@@ -11,6 +11,9 @@ Cambios
   NOMBRE` todavía llega a ella, para probarla a mano. Sus contraseñas, su
   historial y su token se conservan, y `enabled = true` (o ninguna clave)
   la vuelve a encender.
+- `antispam disable NOMBRE...` y `antispam enable NOMBRE...` escriben esa
+  línea sin cambiar nada más de `config.toml` (los comentarios quedan); el
+  archivo nuevo se vuelve a leer antes de reemplazar al viejo.
 
 0.2.2 (2026-12-04)
 ------------------

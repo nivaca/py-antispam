@@ -2,10 +2,10 @@
 # Copyright (C) 2026 Nicolas Vaughan
 """La línea de comandos de py-antispam.
 
-Comandos: login, logout, status, run, senders, block, allow, keep,
-unblock, rules, log, restore, unsubscribe, stats, summary y timer. Cada
-cuenta es un buzón de Microsoft 365 (Graph) o uno IMAP; los comandos que
-miran los buzones pasan por todas, o por las que diga -a.
+Comandos: login, logout, status, enable, disable, run, senders, block,
+allow, keep, unblock, rules, log, restore, unsubscribe, stats, summary y
+timer. Cada cuenta es un buzón de Microsoft 365 (Graph) o uno IMAP; los
+comandos que miran los buzones pasan por todas, o por las que diga -a.
 """
 
 import argparse
@@ -33,6 +33,7 @@ first steps:
   antispam run                           move it
   antispam restore                       undo the last run
   antispam timer install                 run once a day, at the first login
+  antispam disable gmail                 leave an account aside (enable: back)
 """
 
 
@@ -61,6 +62,11 @@ def parser() -> argparse.ArgumentParser:
 
     add("logout", help="forget the session")
     add("status", help="show the folders and the rules")
+    # Sin -a: los nombres son los argumentos mismos
+    for verb, what in (("enable", "switch accounts on again"),
+                       ("disable", "switch accounts off (enabled = false in config.toml)")):
+        s = sub.add_parser(verb, help=what)
+        s.add_argument("names", nargs="+", metavar="NAME", help="an account of config.toml")
 
     s = add("run", help="trash what the rules block, rescue what they keep")
     s.add_argument("--days", type=int,
@@ -193,6 +199,15 @@ def choose(accounts: list[config.Settings], wanted, command: str) -> list[config
 def main(argv=None, settings: config.Settings | None = None, mailbox=None,
          post=None) -> int:
     args = parser().parse_args(argv)
+    # enable y disable solo cambian config.toml: no abren ningún buzón
+    if args.command in ("enable", "disable"):
+        try:
+            for line in config.set_enabled(args.names, args.command == "enable"):
+                print(line)
+        except (ValueError, OSError) as e:
+            print(f"antispam: {e}", file=sys.stderr)
+            return 1
+        return 0
     try:
         # (las pruebas dan una cuenta hecha)
         accounts = [settings] if settings else config.load_all()

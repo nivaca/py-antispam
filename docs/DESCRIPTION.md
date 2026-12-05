@@ -329,10 +329,20 @@ try it by hand before switching it on again. The key must be a real
 `true` or `false`: a quoted `"no"` would be true in Python, and is
 refused.
 
+Then I wanted to do it from the command line: `antispam disable gmail`
+and `antispam enable gmail`. Python reads TOML but has no way to write
+it, and rewriting the whole file would have lost my comments, so the
+commands edit the text: they find the account's table (or the lines
+before the first table, for the main account), change the `enabled` line
+or add one under the header, and add a table at the end when the account
+has only subtables. The result is written to a temporary file and read
+back with the program's own loader; only if every account is still there,
+with the state asked for, does it replace `config.toml`.
+
 Testing
 -------
 
-There are 182 tests in thirteen files, run in parallel by `tools/test.py`,
+There are 190 tests in thirteen files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left
@@ -351,7 +361,7 @@ command line and the timers; that versions, changelogs and the
 package agree; the deposit for Zenodo, against a fake Zenodo; the
 accounts of `config.toml`, which ones a command goes through, the headers,
 an account that fails, the summary of all of them, an account switched
-off; the token in a
+off and the commands that switch it; the token in a
 fake keyring, its move from the old file, and that it is never taken for
 an IMAP password; that no token follows a redirect or a foreign link,
 that each IMAP account takes only its own password, and the permissions
@@ -362,4 +372,4 @@ own Microsoft 365 mailbox with `--dry-run` before it was allowed to move
 anything. The IMAP class was then tried on a Gmail and a Fastmail
 mailbox: signing in, the folders found, `status`, `senders` and a dry run
 of all three accounts, also from a systemd service. The program has 36
-files of Python and about 6,900 lines, tests and tools included.
+files of Python and about 7,000 lines, tests and tools included.

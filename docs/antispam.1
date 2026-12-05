@@ -11,6 +11,10 @@ antispam \- move unwanted mail of a Microsoft 365 or IMAP mailbox to the trash
 .IR ID ]
 .RB [ \-\-device ]
 .br
+.B antispam
+.RB { enable | disable }
+.IR NAME ...
+.br
 .B antispam run
 .RB [ \-n | \-\-dry\-run ]
 .RB [ \-\-days
@@ -138,7 +142,16 @@ keyring).
 .TP
 .B status
 Show the folders, their numbers of messages and unread messages, and the
-rules of each kind.
+rules of each kind; then the accounts switched off.
+.TP
+.BR enable ", " disable
+Switch accounts on or off: write
+.B "enabled = true"
+or
+.B false
+in their tables of
+.IR config.toml ,
+changing nothing else.
 .TP
 .B run
 Trash the blocked messages, of any age, and rescue the kept ones from the

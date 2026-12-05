@@ -10,6 +10,9 @@ Changes
   timer and the weekly summary) skip it; `status` names it; `-a NAME`
   still reaches it, to try it by hand. Its passwords, history and token
   are kept, and `enabled = true` (or no key) turns it on again.
+- `antispam disable NAME...` and `antispam enable NAME...` write that
+  line, changing nothing else in `config.toml` (comments stay); the new
+  file is read back before it replaces the old one.
 
 0.2.2 (2026-12-04)
 ------------------

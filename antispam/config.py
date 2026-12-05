@@ -164,3 +164,89 @@ def apply(path: Path, s: Settings, data: dict) -> Settings:
     if "rules" in data:
         s.rules = Path(data["rules"]).expanduser()
     return s
+
+
+# --- encender y apagar una cuenta desde la línea de comandos ---
+
+# Cabecera de una tabla: [accounts.gmail] (no [[...]], que es otra cosa)
+TABLE = re.compile(r"^\s*\[(?!\[)\s*([^\]]+?)\s*\]\s*(#.*)?$")
+# La línea de la clave enabled, con lo que tenga después
+ENABLED = re.compile(r"^\s*enabled\s*=")
+
+
+def table_name(header: str) -> str:
+    """accounts . "gmail" -> accounts.gmail (spaces and quotes out)."""
+    return ".".join(part.strip().strip("\"'") for part in header.split("."))
+
+
+def switched(text: str, name: str | None, on: bool) -> str:
+    """TEXT (a config.toml) with enabled set for one account: NAME, or the
+    main account if None. Only that line changes, or is added."""
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    new = f"enabled = {'true' if on else 'false'}\n"
+    heads = [i for i, line in enumerate(lines) if TABLE.match(line)]
+    if name is None:
+        # La cuenta principal: las líneas antes de la primera tabla
+        start, end = 0, heads[0] if heads else len(lines)
+    else:
+        found = [i for i in heads if table_name(TABLE.match(lines[i])[1]) == f"accounts.{name}"]
+        if not found:
+            # Sin tabla propia: una nueva al final (sus subtablas pueden ir antes)
+            sep = "\n" if lines and lines[-1].strip() else ""
+            return "".join(lines) + f"{sep}[accounts.{name}]\n{new}"
+        start = found[0] + 1
+        end = next((i for i in heads if i > found[0]), len(lines))
+    for i in range(start, end):
+        if ENABLED.match(lines[i]):
+            # La clave ya estaba: solo cambia su valor
+            lines[i] = new
+            return "".join(lines)
+    if name is None:
+        # Antes de la primera tabla, sin quedar detrás de sus líneas en blanco
+        at = end
+        while at > start and not lines[at - 1].strip():
+            at -= 1
+        lines.insert(at, new)
+    else:
+        # Justo bajo la cabecera de la tabla
+        lines.insert(start, new)
+    return "".join(lines)
+
+
+def set_enabled(names: list[str], on: bool, path: Path | None = None) -> list[str]:
+    """Switch accounts on or off in config.toml; what was done, one line
+    each. The file is checked before it replaces the old one."""
+    path = path or config_dir() / "config.toml"
+    accounts = {s.name: s for s in load_all(path)}
+    missing = [n for n in names if n not in accounts]
+    if missing:
+        raise ValueError(f"no account {missing[0]!r} in config.toml "
+                         f"(there are: {', '.join(accounts)})")
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    said = []
+    for n in dict.fromkeys(names):
+        word = "enabled" if on else "disabled"
+        if accounts[n].enabled == on:
+            said.append(f"{n}: already {word}")
+            continue
+        text = switched(text, None if accounts[n].main else n, on)
+        said.append(f"{n}: {word}")
+    # Nada que cambiar: el archivo no se toca
+    if not any(line.endswith((": enabled", ": disabled")) for line in said):
+        return said
+    # Se comprueba en un temporal que el archivo nuevo diga lo que debe
+    tmp = path.with_name(f".{path.name}.new")
+    private.write(tmp, text)
+    try:
+        after = {s.name: s.enabled for s in load_all(tmp)}
+        wrong = [n for n in names if after.get(n) != on]
+        if wrong or set(after) != set(accounts):
+            raise ValueError(f"could not change {path} safely: edit it by hand "
+                             "(enabled = true or false in the account's table)")
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    os.replace(tmp, path)
+    return said

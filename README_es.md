@@ -126,7 +126,20 @@ olvidar.)
 
 Muestra las carpetas que se revisan, con su número de mensajes y de no
 leídos, y cuántas reglas hay de cada tipo. Sirve también para comprobar
-que la sesión sigue viva.
+que la sesión sigue viva. Las cuentas apagadas se nombran en una última
+línea, `disabled: ...`.
+
+### enable, disable
+
+    antispam disable NOMBRE...
+    antispam enable NOMBRE...
+
+Apagan cuentas de `config.toml` y las vuelven a encender (ver «Varias
+cuentas»). Escriben `enabled = false` o `true` en la tabla de la cuenta,
+o cambian la línea si ya está, y dejan el resto del archivo como estaba,
+comentarios incluidos; para la cuenta principal, la línea va arriba. El
+archivo nuevo se vuelve a leer antes de reemplazar al viejo, y sigue
+siendo legible solo por su dueño.
 
 ### run
 
@@ -402,8 +415,9 @@ da un archivo propio. Cada cuenta de más guarda su historial, sus mensajes
 devueltos y su token en `~/.local/state/py-antispam/accounts/NOMBRE/`; la
 principal los guarda donde siempre.
 
-Una cuenta se apaga con `enabled = false` en su tabla (para la cuenta
-principal, arriba en el archivo):
+Una cuenta se apaga con `antispam disable NOMBRE`, que escribe
+`enabled = false` en su tabla (para la cuenta principal, arriba en el
+archivo); la línea también se puede escribir a mano:
 
     [accounts.gmail]
     enabled = false
@@ -412,8 +426,8 @@ Los comandos que pasan por todas las cuentas la saltan, y también el
 temporizador y el resumen semanal; `status` termina con una línea
 `disabled: gmail`. `-a gmail` todavía llega a ella, para probarla a mano.
 Nada de ella se pierde: su contraseña sigue en el llavero y su historial
-en su carpeta, y quitar la línea (o `enabled = true`) la vuelve a
-encender.
+en su carpeta, y `antispam enable NOMBRE` (o `enabled = true`, o ninguna
+línea) la vuelve a encender.
 
 
 Buzones IMAP
