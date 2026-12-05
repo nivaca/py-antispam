@@ -1,8 +1,8 @@
 Cambios
 =======
 
-0.2.3 (aún sin publicar)
-------------------------
+0.2.3 (2026-12-05)
+------------------
 
 - Una cuenta se puede apagar con `enabled = false`, arriba en
   `config.toml` para la cuenta principal o en su tabla `[accounts.NOMBRE]`

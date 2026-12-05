@@ -1,8 +1,8 @@
 Changes
 =======
 
-0.2.3 (not yet released)
-------------------------
+0.2.3 (2026-12-05)
+------------------
 
 - An account can be switched off with `enabled = false`, at the top of
   `config.toml` for the main account or in its `[accounts.NAME]` table
