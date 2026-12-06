@@ -1,6 +1,15 @@
 Changes
 =======
 
+Unreleased
+----------
+
+- The source RPM leaves no file out. `docs/DESCRIPCIÓN_es.md` was missing
+  from the sources it carries (the ZIP and the `.tar.gz` of each release,
+  made by `git archive`, always had it): `git ls-files` writes names that
+  are not ASCII quoted, and the build took them for files that did not
+  exist. It now reads the list with `-z`.
+
 0.2.3 (2026-12-05)
 ------------------
 

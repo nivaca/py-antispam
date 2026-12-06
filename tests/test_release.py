@@ -4,6 +4,9 @@
 partes, notas en el registro de cambios y los archivos del paquete."""
 
 import importlib.util
+import shutil
+import subprocess
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -47,6 +50,24 @@ class ReleaseTest(unittest.TestCase):
             self.assertIn(path.split("/")[-1], spec)
             self.assertTrue((ROOT / path).exists(), path)
         self.assertTrue((ROOT / "packaging" / "RPM-GPG-KEY-py-antispam").exists())
+
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_source_files_keep_names_that_are_not_ascii(self):
+        """docs/DESCRIPCIÓN_es.md goes into the packages too (git quotes such
+        names unless asked for -z)."""
+        build_rpm = load_tool("build_rpm")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "docs").mkdir()
+            for name in ("docs/DESCRIPCIÓN_es.md", "docs/DESCRIPTION.md", "README.md"):
+                (root / name).write_text("x")
+            # Lo compilado no entra
+            (root / "build").mkdir()
+            (root / "build" / "out.txt").write_text("x")
+            self.assertEqual(build_rpm.source_files(root),
+                             ["README.md", "docs/DESCRIPCIÓN_es.md", "docs/DESCRIPTION.md"])
 
 
 if __name__ == "__main__":

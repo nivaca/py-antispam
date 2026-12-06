@@ -1,6 +1,16 @@
 Cambios
 =======
 
+Sin publicar
+------------
+
+- El RPM de código ya no deja fuera ningún archivo. Faltaba
+  `docs/DESCRIPCIÓN_es.md` en las fuentes que lleva (el ZIP y el `.tar.gz`
+  de cada versión, hechos con `git archive`, siempre lo tuvieron): `git
+  ls-files` escribe entre comillas los nombres que no son ASCII, y la
+  compilación los tomaba por archivos que no existían. Ahora lee la lista
+  con `-z`.
+
 0.2.3 (2026-12-05)
 ------------------
 
