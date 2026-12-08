@@ -8,7 +8,6 @@ Sin publicar
   nicolasvaughan@proton.me, la dirección de la clave de firma, como la de
   quien etiqueta, para que GitHub la muestre como verificada; los commits
   conservan la suya.
-
 - El RPM de código ya no deja fuera ningún archivo. Faltaba
   `docs/DESCRIPCIÓN_es.md` en las fuentes que lleva (el ZIP y el `.tar.gz`
   de cada versión, hechos con `git archive`, siempre lo tuvieron): `git
