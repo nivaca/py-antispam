@@ -71,6 +71,11 @@ REPO = "nivaca/py-antispam"
 COPR = "nivaca/py-antispam"
 
 
+#  Quien firma la etiqueta lleva el correo de la clave, para que
+#  GitHub la muestre como verificada (no cambia el de los commits)
+TAGGER = ("-c", "user.email=nicolasvaughan@proton.me")
+
+
 class Failed(Exception):
     """A step that did not work: the release stops there."""
 
@@ -221,7 +226,7 @@ class Release:
         if there and there != head:
             raise Failed(f"{self.tag} is already on another commit ({there[:7]})")
         if not there:
-            sh("git", "tag", "--sign", "--local-user", SIGNING_KEY,
+            sh("git", *TAGGER, "tag", "--sign", "--local-user", SIGNING_KEY,
                "--message", f"{NAME} {self.version}", self.tag)
         # comprobada antes de subirla
         sh("git", "tag", "--verify", self.tag, capture=True)
