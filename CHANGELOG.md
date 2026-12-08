@@ -4,6 +4,11 @@ Changes
 Unreleased
 ----------
 
+- The release script (`tools/release.py`) makes the tag with
+  nicolasvaughan@proton.me, the address of the signing key, as the
+  tagger's, so that GitHub shows the tag as verified; the commits keep
+  their own address.
+
 - The source RPM leaves no file out. `docs/DESCRIPCIÓN_es.md` was missing
   from the sources it carries (the ZIP and the `.tar.gz` of each release,
   made by `git archive`, always had it): `git ls-files` writes names that
