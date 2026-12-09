@@ -1,13 +1,14 @@
 Changes
 =======
 
-Unreleased
-----------
+0.2.4 (2026-12-09)
+------------------
 
-- The release script (`tools/release.py`) makes the tag with
-  nicolasvaughan@proton.me, the address of the signing key, as the
-  tagger's, so that GitHub shows the tag as verified; the commits keep
-  their own address.
+- The signing key has nivaca@fastmail.com as its primary identity, with
+  nicolasvaughan@proton.me kept as a second one, so that the older tags
+  still verify. The release script (`tools/release.py`) makes the tag
+  with the fastmail address as the tagger's, so that GitHub shows it as
+  verified; the commits keep their own address.
 - The source RPM leaves no file out. `docs/DESCRIPCIÓN_es.md` was missing
   from the sources it carries (the ZIP and the `.tar.gz` of each release,
   made by `git archive`, always had it): `git ls-files` writes names that

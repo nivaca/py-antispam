@@ -339,10 +339,23 @@ has only subtables. The result is written to a temporary file and read
 back with the program's own loader; only if every account is still there,
 with the state asked for, does it replace `config.toml`.
 
+16. A file left out of the source RPM
+-------------------------------------
+
+In 0.2.4 the source RPM got back a file it had always missed. The build
+listed the files with `git ls-files`, which writes the names that are not
+ASCII between quotes and with escapes; the build took
+`docs/DESCRIPCIÓN_es.md` for a file that did not exist and left it out.
+The ZIP and the `.tar.gz` of each release, made by `git archive`, always
+had it. The list is now read with `-z`, which gives the names as they
+are, and a test checks that the source has that file. With this version
+the signing key also shows nivaca@fastmail.com as its first address, and
+the tags carry it as the tagger's.
+
 Testing
 -------
 
-There are 190 tests in thirteen files, run in parallel by `tools/test.py`,
+There are 191 tests in thirteen files, run in parallel by `tools/test.py`,
 each file in a process of its own. They check the reading of the rules,
 their actions, the `&` and every kind of condition, and what each rule
 decides; a pass against a fake mailbox (what is trashed, rescued or left

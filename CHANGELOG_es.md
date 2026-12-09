@@ -1,13 +1,15 @@
 Cambios
 =======
 
-Sin publicar
-------------
+0.2.4 (2026-12-09)
+------------------
 
-- El guion de publicación (`tools/release.py`) pone la etiqueta con
-  nicolasvaughan@proton.me, la dirección de la clave de firma, como la de
-  quien etiqueta, para que GitHub la muestre como verificada; los commits
-  conservan la suya.
+- La clave de firma tiene nivaca@fastmail.com como identidad principal,
+  y conserva nicolasvaughan@proton.me como segunda, para que las
+  etiquetas anteriores sigan verificándose. El guion de publicación
+  (`tools/release.py`) pone la etiqueta con la dirección de fastmail como
+  la de quien etiqueta, para que GitHub la muestre como verificada; los
+  commits conservan la suya.
 - El RPM de código ya no deja fuera ningún archivo. Faltaba
   `docs/DESCRIPCIÓN_es.md` en las fuentes que lleva (el ZIP y el `.tar.gz`
   de cada versión, hechos con `git archive`, siempre lo tuvieron): `git
