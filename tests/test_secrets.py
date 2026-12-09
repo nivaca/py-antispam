@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # La dirección pública del proyecto, y la de los remotos de git
-OWN = {"nicolasvaughan@proton.me", "git@github.com"}
+OWN = {"nicolasvaughan@proton.me", "nivaca@fastmail.com", "git@github.com"}
 # Dominios inventados que usan los ejemplos y las pruebas
 FAKE_DOMAINS = re.compile(
     r"(.+\.)?(example\.(org|com|net|edu|gov)|b\.com|c\.com|spam\.(net|com)"
@@ -109,15 +109,18 @@ class SecretsTest(unittest.TestCase):
                  if local.search(p.relative_to(ROOT).as_posix())]
         self.assertEqual(found, [])
 
-    def test_public_key_has_only_the_public_address(self):
+    def test_public_key_has_only_the_own_addresses(self):
         if not shutil.which("gpg"):
             self.skipTest("gpg is not installed")
         key = ROOT / "packaging" / "RPM-GPG-KEY-py-antispam"
         out = subprocess.run(["gpg", "--batch", "--with-colons", "--show-keys", str(key)],
                              capture_output=True, text=True, check=True).stdout
         uids = [line.split(":")[9] for line in out.splitlines() if line.startswith("uid:")]
-        self.assertEqual(len(uids), 1, uids)
-        self.assertIn("<nicolasvaughan@proton.me>", uids[0])
+        # La principal, la de fastmail; la de proton puede seguir como segunda
+        self.assertIn("<nivaca@fastmail.com>", uids[0])
+        for uid in uids:
+            self.assertTrue(any(f"<{a}>" in uid for a in ("nivaca@fastmail.com", "nicolasvaughan@proton.me")),
+                            uid)
 
     def test_allowed(self):
         # La lista blanca misma
