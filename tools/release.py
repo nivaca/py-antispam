@@ -37,8 +37,8 @@ Con --publish, después (nunca con --working-tree):
 10. hace la versión en GitHub, o reemplaza sus archivos si ya existe; las
     notas son la sección de la versión en CHANGELOG.md, o --notes-file;
 11. reúne el depósito para Zenodo en build/zenodo/ (tools/zenodo.py
-    collect --packages: el código de la etiqueta y los archivos
-    publicados, firmados y comprobados) y lo sube con un DOI nuevo; con
+    collect: el código de la etiqueta en un .zip, firmado y comprobado;
+    los paquetes quedan en GitHub) y lo sube con un DOI nuevo; con
     --zenodo-draft queda como borrador, y con --no-zenodo no se sube;
 12. borra build/release/ y build/zenodo/: GitHub y Zenodo ya tienen esos
     archivos.
@@ -250,7 +250,7 @@ class Release:
         print(f"    {len(files)} files attached: {url}")
 
     def zenodo_collect(self) -> None:
-        sh(sys.executable, "tools/zenodo.py", "collect", "--tag", self.tag, "--packages")
+        sh(sys.executable, "tools/zenodo.py", "collect", "--tag", self.tag)
 
     def zenodo_upload(self) -> None:
         # Publicar no se deshace: el DOI queda; con --zenodo-draft, solo borrador

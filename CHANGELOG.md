@@ -1,6 +1,16 @@
 Changes
 =======
 
+Unreleased
+----------
+
+- The Zenodo deposit holds the source of the tag as a `.zip`
+  (`py-antispam-VERSION-source.zip`, made by `git archive`), with its
+  signature, a signed `SHA256SUMS` and the public key; before, it was a
+  `.tar.gz`, with the packages of the release beside it, which now stay on
+  GitHub only. `tools/zenodo.py` still takes a deposit with a `.tar.gz`, as
+  older drafts have.
+
 0.2.4 (2026-12-09)
 ------------------
 
